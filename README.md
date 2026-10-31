@@ -45,7 +45,13 @@ cd yourflix
 flutter run -d linux
 ```
 
-For a release build:
+To install it for your user, with an app menu entry (run again to update, `--uninstall` to remove):
+
+```bash
+scripts/install-local.sh
+```
+
+Or just build a release:
 
 ```bash
 flutter build linux --release
