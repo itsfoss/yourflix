@@ -149,7 +149,7 @@ class _TmdbKeyFormState extends State<TmdbKeyForm> {
     } catch (e) {
       setState(() {
         _ok = false;
-        _message = e is TmdbException ? e.message : 'Could not reach TMDB: $e';
+        _message = e is TmdbException ? e.message : 'Something went wrong talking to TMDB.';
       });
     } finally {
       if (mounted) setState(() => _busy = false);

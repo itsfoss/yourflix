@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
 import 'models.dart';
@@ -26,7 +27,10 @@ class SearchResult {
 
 /// Small TMDB v3 client. Accepts either a v3 API key or a v4 read access token.
 class Tmdb {
-  static const _base = 'https://api.themoviedb.org/3';
+  // Both hosts are official. Some ISPs (several in India, for example) block or reset
+  // api.themoviedb.org, so we fall back to the other and stick with whichever works.
+  static const _hosts = ['api.themoviedb.org', 'api.tmdb.org'];
+  static int _hostIndex = 0;
   static const imageBase = 'https://image.tmdb.org/t/p';
 
   final String key;
@@ -42,11 +46,27 @@ class Tmdb {
 
   Future<Map<String, dynamic>> _get(String path, [Map<String, String> params = const {}]) async {
     final query = {'language': language, ...params, if (!_isToken) 'api_key': key};
-    final uri = Uri.parse('$_base$path').replace(queryParameters: query);
-    final res = await _client.get(uri, headers: {
-      'Accept': 'application/json',
-      if (_isToken) 'Authorization': 'Bearer $key',
-    }).timeout(const Duration(seconds: 15));
+    http.Response? res;
+    for (var attempt = 0; attempt < _hosts.length && res == null; attempt++) {
+      final host = _hosts[_hostIndex];
+      final uri = Uri.https(host, '/3$path', query);
+      try {
+        res = await _client.get(uri, headers: {
+          'Accept': 'application/json',
+          if (_isToken) 'Authorization': 'Bearer $key',
+        }).timeout(const Duration(seconds: 15));
+      } catch (e) {
+        // Network errors include the request URL, and with a v3 key that contains the key.
+        // Log only the host and the error type, never the URL.
+        debugPrint('TMDB request to $host failed: ${e.runtimeType}');
+        _hostIndex = (_hostIndex + 1) % _hosts.length;
+      }
+    }
+    if (res == null) {
+      throw TmdbException(
+          "Couldn't connect to TMDB. Check your internet connection. Some internet providers block TMDB; "
+          'switching DNS (to 1.1.1.1, for example) or using a VPN usually fixes it.');
+    }
     if (res.statusCode == 401) throw TmdbException('TMDB rejected the API key.');
     if (res.statusCode == 429) {
       await Future.delayed(const Duration(seconds: 2));
