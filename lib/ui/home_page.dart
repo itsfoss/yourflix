@@ -1,0 +1,381 @@
+import 'package:file_selector/file_selector.dart';
+import 'package:flutter/material.dart';
+
+import '../core/models.dart';
+import 'settings_page.dart';
+import 'theme.dart';
+import 'widgets.dart';
+
+class HomePage extends StatefulWidget {
+  const HomePage({super.key});
+
+  @override
+  State<HomePage> createState() => _HomePageState();
+}
+
+class _HomePageState extends State<HomePage> {
+  final _scroll = ScrollController();
+  final _searchCtl = TextEditingController();
+  bool _searching = false;
+  String _query = '';
+  double _scrollOffset = 0;
+  String? _heroId;
+
+  @override
+  void initState() {
+    super.initState();
+    _scroll.addListener(() => setState(() => _scrollOffset = _scroll.offset));
+  }
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    _searchCtl.dispose();
+    super.dispose();
+  }
+
+  LibraryItem? _pickHero(List<LibraryItem> items) {
+    final current = items.where((i) => i.id == _heroId).firstOrNull;
+    if (current != null && current.meta?.backdropPath != null) return current;
+    final candidates = items.where((i) => i.meta?.backdropPath != null).toList()..shuffle();
+    // Without artwork a big banner is just an empty black box, so skip it.
+    final pick = candidates.firstOrNull;
+    _heroId = pick?.id;
+    return pick;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final lib = LibraryScope.of(context);
+    final Widget body;
+    if (lib.config.libraries.isEmpty) {
+      body = const _EmptyLibrary();
+    } else if (lib.items.isEmpty) {
+      body = Center(
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          if (lib.scanning) const CircularProgressIndicator(),
+          const SizedBox(height: 16),
+          Text(lib.scanning ? 'Scanning your library…' : 'No videos found in your library folders.',
+              style: const TextStyle(color: YF.textDim)),
+        ]),
+      );
+    } else if (_query.isNotEmpty) {
+      body = _SearchResults(query: _query);
+    } else {
+      final hero = _pickHero(lib.items);
+      final cont = lib.continueWatching;
+      final movies = lib.movies;
+      final shows = lib.shows;
+      final recent = lib.recentlyAdded.take(20).toList();
+      body = CustomScrollView(controller: _scroll, slivers: [
+        SliverToBoxAdapter(child: hero != null ? _Hero(item: hero) : const SizedBox(height: 72)),
+        if (cont.isNotEmpty)
+          SliverToBoxAdapter(
+              child: MediaRow(title: 'Continue Watching', height: 200, children: [for (final t in cont) ContinueCard(t)])),
+        if (recent.length > 6)
+          SliverToBoxAdapter(child: MediaRow(title: 'Recently Added', children: [for (final i in recent) PosterCard(i)])),
+        if (movies.isNotEmpty)
+          SliverToBoxAdapter(child: MediaRow(title: 'Movies', children: [for (final i in movies) PosterCard(i)])),
+        if (shows.isNotEmpty)
+          SliverToBoxAdapter(child: MediaRow(title: 'TV Shows', children: [for (final i in shows) PosterCard(i)])),
+        ..._genreRows(lib.items),
+        const SliverToBoxAdapter(child: SizedBox(height: 60)),
+      ]);
+    }
+
+    return Scaffold(
+      body: Stack(children: [
+        Positioned.fill(child: body),
+        Positioned(left: 0, right: 0, top: 0, child: _topBar(lib.status)),
+        if (lib.status.isNotEmpty)
+          Positioned(
+            left: 16,
+            bottom: 16,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+              decoration: BoxDecoration(color: YF.surfaceHigh, borderRadius: BorderRadius.circular(20)),
+              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2)),
+                const SizedBox(width: 10),
+                Text(lib.status, style: const TextStyle(fontSize: 13)),
+              ]),
+            ),
+          ),
+      ]),
+    );
+  }
+
+  /// One row per popular genre, once the library is big enough for it to be useful.
+  List<Widget> _genreRows(List<LibraryItem> items) {
+    if (items.length < 12) return [];
+    final byGenre = <String, List<LibraryItem>>{};
+    for (final i in items) {
+      for (final g in i.meta?.genres ?? const <String>[]) {
+        byGenre.putIfAbsent(g, () => []).add(i);
+      }
+    }
+    final genres = byGenre.entries.where((e) => e.value.length >= 5).toList()
+      ..sort((a, b) => b.value.length.compareTo(a.value.length));
+    return [
+      for (final g in genres.take(6))
+        SliverToBoxAdapter(child: MediaRow(title: g.key, children: [for (final i in g.value) PosterCard(i)])),
+    ];
+  }
+
+  Widget _topBar(String status) {
+    final opacity = (_query.isNotEmpty ? 1.0 : (_scrollOffset / 200).clamp(0.0, 1.0));
+    return Container(
+      height: 72,
+      padding: const EdgeInsets.symmetric(horizontal: YF.gutter),
+      decoration: BoxDecoration(
+        color: YF.background.withValues(alpha: opacity),
+        gradient: opacity < 1
+            ? const LinearGradient(
+                begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xCC000000), Colors.transparent])
+            : null,
+      ),
+      child: Row(children: [
+        const Text('YOURFLIX',
+            style: TextStyle(color: YF.accent, fontSize: 28, fontWeight: FontWeight.w900, letterSpacing: 1.5)),
+        const Spacer(),
+        AnimatedContainer(
+          duration: const Duration(milliseconds: 200),
+          width: _searching ? 280 : 0,
+          child: _searching
+              ? TextField(
+                  controller: _searchCtl,
+                  autofocus: true,
+                  onChanged: (v) => setState(() => _query = v.trim()),
+                  decoration: InputDecoration(
+                    hintText: 'Titles, people, genres',
+                    isDense: true,
+                    filled: true,
+                    fillColor: const Color(0xCC000000),
+                    prefixIcon: const Icon(Icons.search, size: 20),
+                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(4)),
+                  ),
+                )
+              : null,
+        ),
+        IconButton(
+          tooltip: _searching ? 'Close search' : 'Search',
+          icon: Icon(_searching ? Icons.close : Icons.search),
+          onPressed: () => setState(() {
+            _searching = !_searching;
+            if (!_searching) {
+              _searchCtl.clear();
+              _query = '';
+            }
+          }),
+        ),
+        IconButton(
+          tooltip: 'Settings',
+          icon: const Icon(Icons.settings_outlined),
+          onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SettingsPage())),
+        ),
+      ]),
+    );
+  }
+}
+
+class _Hero extends StatelessWidget {
+  final LibraryItem item;
+  const _Hero({required this.item});
+
+  @override
+  Widget build(BuildContext context) {
+    final lib = LibraryScope.of(context);
+    final size = MediaQuery.sizeOf(context);
+    final meta = item.meta;
+    final target = lib.playTarget(item);
+    return SizedBox(
+      height: (size.height * 0.72).clamp(420.0, 820.0),
+      child: Stack(fit: StackFit.expand, children: [
+        TmdbImage(meta?.backdropPath, size: 'w1280', alignment: Alignment.topCenter),
+        const DecoratedBox(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.centerLeft,
+              end: Alignment.centerRight,
+              colors: [Color(0xEE000000), Color(0x66000000), Colors.transparent],
+              stops: [0, 0.45, 0.8],
+            ),
+          ),
+        ),
+        const DecoratedBox(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [Colors.transparent, YF.background],
+              stops: [0.6, 1],
+            ),
+          ),
+        ),
+        Positioned(
+          left: YF.gutter,
+          bottom: 60,
+          width: (size.width * 0.42).clamp(360.0, 640.0),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(item.title,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontSize: 52, fontWeight: FontWeight.w900, height: 1.05)),
+            const SizedBox(height: 12),
+            MetaLine(item),
+            const SizedBox(height: 14),
+            if (meta != null && meta.overview.isNotEmpty)
+              Text(meta.overview,
+                  maxLines: 3,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontSize: 16, height: 1.4, color: Color(0xFFE0E0E6))),
+            const SizedBox(height: 22),
+            Row(children: [
+              if (target != null)
+                PlayButton(label: target.isResume ? 'Resume' : 'Play', onPressed: () => openPlayer(context, target)),
+              const SizedBox(width: 12),
+              FilledButton.tonalIcon(
+                style: FilledButton.styleFrom(
+                  backgroundColor: const Color(0x99606068),
+                  foregroundColor: Colors.white,
+                  padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 18),
+                  textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+                ),
+                onPressed: () => openDetails(context, item),
+                icon: const Icon(Icons.info_outline),
+                label: const Text('More Info'),
+              ),
+            ]),
+          ]),
+        ),
+      ]),
+    );
+  }
+}
+
+class PlayButton extends StatelessWidget {
+  final String label;
+  final VoidCallback onPressed;
+  const PlayButton({super.key, required this.label, required this.onPressed});
+
+  @override
+  Widget build(BuildContext context) {
+    return FilledButton.icon(
+      style: FilledButton.styleFrom(
+        backgroundColor: Colors.white,
+        foregroundColor: Colors.black,
+        padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 18),
+        textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+      ),
+      onPressed: onPressed,
+      icon: const Icon(Icons.play_arrow_rounded, size: 28),
+      label: Text(label),
+    );
+  }
+}
+
+/// "2019 · ★ 7.8 · PG-13 · 2h 12m · 3 Seasons"
+class MetaLine extends StatelessWidget {
+  final LibraryItem item;
+  const MetaLine(this.item, {super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final m = item.meta;
+    final parts = <Widget>[];
+    void add(Widget w) {
+      if (parts.isNotEmpty) parts.add(const Text('  ·  ', style: TextStyle(color: YF.textDim)));
+      parts.add(w);
+    }
+
+    if (m != null && m.rating > 0) {
+      add(Row(mainAxisSize: MainAxisSize.min, children: [
+        const Icon(Icons.star_rounded, color: Color(0xFFF5C518), size: 18),
+        const SizedBox(width: 3),
+        Text(m.rating.toStringAsFixed(1), style: const TextStyle(fontWeight: FontWeight.w700)),
+      ]));
+    }
+    if (item.year != null) add(Text('${item.year}'));
+    if (m?.certification != null) {
+      add(Container(
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+        decoration: BoxDecoration(border: Border.all(color: YF.textDim), borderRadius: BorderRadius.circular(3)),
+        child: Text(m!.certification!, style: const TextStyle(fontSize: 12)),
+      ));
+    }
+    if (item.isShow) {
+      final n = item.seasons.length;
+      add(Text('$n Season${n == 1 ? '' : 's'}'));
+    } else if (m?.runtime != null && m!.runtime! > 0) {
+      final h = m.runtime! ~/ 60, min = m.runtime! % 60;
+      add(Text(h > 0 ? '${h}h ${min}m' : '${min}m'));
+    }
+    return DefaultTextStyle.merge(
+      style: const TextStyle(fontSize: 15, color: Color(0xFFDDDDE3)),
+      child: Wrap(crossAxisAlignment: WrapCrossAlignment.center, children: parts),
+    );
+  }
+}
+
+class _SearchResults extends StatelessWidget {
+  final String query;
+  const _SearchResults({required this.query});
+
+  @override
+  Widget build(BuildContext context) {
+    final lib = LibraryScope.of(context);
+    final q = query.toLowerCase();
+    final results = lib.items.where((i) {
+      final m = i.meta;
+      return i.title.toLowerCase().contains(q) ||
+          i.parsedTitle.toLowerCase().contains(q) ||
+          (m?.genres.any((g) => g.toLowerCase().contains(q)) ?? false) ||
+          (m?.cast.any((c) => c.name.toLowerCase().contains(q)) ?? false) ||
+          (m?.director?.toLowerCase().contains(q) ?? false);
+    }).toList();
+    if (results.isEmpty) {
+      return Center(child: Text('Nothing matches "$query".', style: const TextStyle(color: YF.textDim)));
+    }
+    return SingleChildScrollView(
+      padding: const EdgeInsets.fromLTRB(YF.gutter, 96, YF.gutter, 40),
+      child: Wrap(spacing: 14, runSpacing: 18, children: [for (final i in results) PosterCard(i)]),
+    );
+  }
+}
+
+class _EmptyLibrary extends StatelessWidget {
+  const _EmptyLibrary();
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 460),
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          const Icon(Icons.video_library_outlined, size: 72, color: YF.textDim),
+          const SizedBox(height: 20),
+          const Text('Add your first library', style: TextStyle(fontSize: 26, fontWeight: FontWeight.w800)),
+          const SizedBox(height: 10),
+          const Text(
+            'Pick a folder with your movies or TV shows. YourFlix scans it, fetches posters and details, and keeps everything on this computer.',
+            textAlign: TextAlign.center,
+            style: TextStyle(color: YF.textDim, height: 1.5),
+          ),
+          const SizedBox(height: 24),
+          FilledButton.icon(
+            onPressed: () => pickLibraryFolder(context),
+            icon: const Icon(Icons.create_new_folder_outlined),
+            label: const Text('Add folder'),
+            style: FilledButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16)),
+          ),
+        ]),
+      ),
+    );
+  }
+}
+
+Future<void> pickLibraryFolder(BuildContext context) async {
+  final lib = LibraryScope.read(context);
+  final dir = await getDirectoryPath(confirmButtonText: 'Add library');
+  if (dir != null) await lib.addLibrary(dir);
+}
