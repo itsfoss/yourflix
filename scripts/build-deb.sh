@@ -15,7 +15,7 @@
 # Pass --no-build to package the existing release build without rebuilding.
 set -euo pipefail
 
-APP_ID=io.github.abhishekpc.YourFlix
+APP_ID=io.github.itsfoss.YourFlix
 PKG=yourflix
 
 cd "$(dirname "$0")/.."
