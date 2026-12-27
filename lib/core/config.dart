@@ -17,12 +17,26 @@ class AppConfig {
   List<String> libraries;
   String language;
 
+  /// Ask GitHub once a day whether a newer version is out.
+  bool checkUpdates;
+
+  /// When GitHub was last asked, and the newest version it reported.
+  DateTime? lastUpdateCheck;
+  String latestVersion;
+
+  /// A version the user chose to skip; its notice isn't shown again.
+  String skippedVersion;
+
   AppConfig({
     this.tmdbKey = '',
     this.omdbKey = '',
     this.preferredSource = MetaSource.tmdb,
     List<String>? libraries,
     this.language = 'en-US',
+    this.checkUpdates = true,
+    this.lastUpdateCheck,
+    this.latestVersion = '',
+    this.skippedVersion = '',
   })
       : libraries = libraries ?? [];
 
@@ -55,6 +69,10 @@ class AppConfig {
         preferredSource: MetaSource.parse(json['preferredSource'] as String?),
         libraries: (json['libraries'] as List?)?.cast<String>() ?? [],
         language: json['language'] as String? ?? 'en-US',
+        checkUpdates: json['checkUpdates'] as bool? ?? true,
+        lastUpdateCheck: DateTime.tryParse(json['lastUpdateCheck'] as String? ?? ''),
+        latestVersion: json['latestVersion'] as String? ?? '',
+        skippedVersion: json['skippedVersion'] as String? ?? '',
       );
     } catch (_) {
       return AppConfig();
@@ -70,6 +88,10 @@ class AppConfig {
       'preferredSource': preferredSource.name,
       'libraries': libraries,
       'language': language,
+      'checkUpdates': checkUpdates,
+      if (lastUpdateCheck != null) 'lastUpdateCheck': lastUpdateCheck!.toIso8601String(),
+      'latestVersion': latestVersion,
+      'skippedVersion': skippedVersion,
     });
     // Write to a temp file and rename, so a crash never leaves a half-written config.
     final tmp = File('${file.path}.tmp');

@@ -13,6 +13,7 @@ import 'models.dart';
 import 'omdb.dart';
 import 'paths.dart';
 import 'tmdb.dart';
+import 'updates.dart';
 
 /// Something the user can press play on: a file plus where to start.
 class PlayTarget {
@@ -77,6 +78,44 @@ class Library extends ChangeNotifier {
       debugPrint('Failed to load library: $e');
     }
     notifyListeners();
+  }
+
+  // ---------------------------------------------------------------- updates
+
+  /// A newer version to tell the user about, or null.
+  String? get availableUpdate {
+    final v = config.latestVersion;
+    if (Updates.currentVersion.isEmpty || v.isEmpty || v == config.skippedVersion) return null;
+    return Updates.isNewer(v, Updates.currentVersion) ? v : null;
+  }
+
+  /// Ask GitHub for the latest version, at most once a day unless [force]d.
+  /// Returns the latest version, or null if the check didn't happen or failed.
+  Future<String?> checkForUpdates({bool force = false}) async {
+    if (Updates.currentVersion.isEmpty) return null; // development build
+    if (!force && !config.checkUpdates) return null;
+    final last = config.lastUpdateCheck;
+    if (!force && last != null && DateTime.now().difference(last) < const Duration(hours: 24)) return null;
+    final latest = await Updates.latestVersion();
+    if (latest == null) return null;
+    config.lastUpdateCheck = DateTime.now();
+    config.latestVersion = latest;
+    await config.save();
+    notifyListeners();
+    return latest;
+  }
+
+  Future<void> skipUpdate(String version) async {
+    config.skippedVersion = version;
+    await config.save();
+    notifyListeners();
+  }
+
+  Future<void> setCheckUpdates(bool on) async {
+    config.checkUpdates = on;
+    await config.save();
+    notifyListeners();
+    if (on) unawaited(checkForUpdates());
   }
 
   // ---------------------------------------------------------------- settings

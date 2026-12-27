@@ -47,6 +47,26 @@ flutter run -d linux
 
 Pushing a version tag like `v0.1.0` runs the [release workflow](../.github/workflows/release.yml). It builds both packages on Ubuntu 24.04 and creates a draft release with them attached. The tag must match the version in `pubspec.yaml`, and the built-in TMDB key comes from the `TMDB_KEY` repository secret.
 
+Publishing the draft runs the [APT repository workflow](../.github/workflows/apt-repo.yml). It rebuilds the repository at `https://itsfoss.github.io/yourflix/` from the `.deb` files of the 3 latest releases, signs it and publishes it on GitHub Pages. Users get the new version with their next system update.
+
+### Setting up the APT repository
+
+This is needed once, before the first release that sets up the repository on users' systems:
+
+1. Make the signing key and store it as the `APT_SIGNING_KEY` secret. This needs `gpg` and the GitHub CLI, signed in to an account that can manage the repository's secrets:
+
+   ```bash
+   scripts/apt-signing-key.sh --backup ~/secure-folder
+   ```
+
+   Keep the backup somewhere safe and offline. Every installed copy of YourFlix trusts only this key, so losing it means asking users to install a new one.
+
+2. In the repository's Settings -> Pages, set Source to **GitHub Actions**.
+3. Run the **APT repository** workflow from the Actions tab, and check that `https://itsfoss.github.io/yourflix/` shows the setup page.
+4. From then on, release as usual. With the secret set, the release workflow puts the repository's public key and source file into the `.deb`.
+
+To build and sign a repository locally for testing, use `scripts/build-apt-repo.sh DEB_DIR OUT_DIR KEY_ID` with a throwaway key.
+
 ---
 
 [Back to the README](../README.md) · [All docs](README.md)

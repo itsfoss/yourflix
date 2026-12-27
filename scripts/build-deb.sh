@@ -13,10 +13,17 @@
 #
 # Maintainer is taken from DEBFULLNAME and DEBEMAIL, or from git config.
 # Pass --no-build to package the existing release build without rebuilding.
+#
+# With YOURFLIX_APT_KEYRING pointing at the APT repository's public key, the
+# package also sets up the YourFlix APT repository, so later versions arrive
+# through the system's updates:
+#   /usr/share/keyrings/yourflix-archive-keyring.gpg
+#   /etc/apt/sources.list.d/yourflix.sources
 set -euo pipefail
 
 APP_ID=io.github.itsfoss.YourFlix
 PKG=yourflix
+APT_URL=https://itsfoss.github.io/yourflix/
 
 cd "$(dirname "$0")/.."
 
@@ -76,6 +83,22 @@ Keywords=movies;tv;shows;video;player;mpv;
 StartupWMClass=$APP_ID
 EOF
 
+if [[ -n "${YOURFLIX_APT_KEYRING:-}" ]]; then
+  [[ -s "$YOURFLIX_APT_KEYRING" ]] || { echo "YOURFLIX_APT_KEYRING ($YOURFLIX_APT_KEYRING) is missing or empty" >&2; exit 1; }
+  install -D -m 644 "$YOURFLIX_APT_KEYRING" "$ROOT/usr/share/keyrings/$PKG-archive-keyring.gpg"
+  install -d "$ROOT/etc/apt/sources.list.d"
+  cat > "$ROOT/etc/apt/sources.list.d/$PKG.sources" <<EOF
+Types: deb
+URIs: $APT_URL
+Suites: stable
+Components: main
+Signed-By: /usr/share/keyrings/$PKG-archive-keyring.gpg
+EOF
+  echo "Including the YourFlix APT repository ($APT_URL)."
+else
+  echo "No YOURFLIX_APT_KEYRING: the package won't set up the APT repository for updates." >&2
+fi
+
 # Strip debug symbols from the launcher and plugins. Flutter ships libapp.so
 # and libflutter_linux_gtk.so already stripped; leave them as they are.
 find "$ROOT/opt/$PKG" -type f \( -name 'lib*_plugin.so' -o -name "$PKG" \) -exec strip --strip-unneeded {} +
@@ -94,6 +117,13 @@ DEPENDS=$(cd "$WORK" && dpkg-shlibdeps -O -l"$ROOT/opt/$PKG/lib" \
 [[ -n "$DEPENDS" ]] || { echo "dpkg-shlibdeps found no dependencies; something is wrong." >&2; exit 1; }
 
 INSTALLED_KB=$(du -sk --exclude=DEBIAN "$ROOT" | cut -f1)
+
+# Files in /etc are configuration: dpkg keeps a user's changes on upgrade and
+# removes them only on purge.
+if [[ -d "$ROOT/etc" ]]; then
+  (cd "$ROOT" && find etc -type f | sed 's|^|/|') > "$ROOT/DEBIAN/conffiles"
+  chmod 644 "$ROOT/DEBIAN/conffiles"
+fi
 
 cat > "$ROOT/DEBIAN/control" <<EOF
 Package: $PKG

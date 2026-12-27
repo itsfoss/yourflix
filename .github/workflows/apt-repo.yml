@@ -1,0 +1,88 @@
+# Publishes the signed APT repository on GitHub Pages, at
+# https://itsfoss.github.io/yourflix/
+#
+# Runs when a release is published (not while it's a draft), and from "Run
+# workflow" on the Actions tab. Each run rebuilds the whole repository from the
+# .deb files of the latest published releases, so nothing is kept between runs.
+#
+# Needs:
+# - Settings -> Pages -> Source set to "GitHub Actions".
+# - A repository secret APT_SIGNING_KEY with the repository's private signing
+#   key, made with scripts/apt-signing-key.sh. Keep using the same key: every
+#   installed copy trusts only that one.
+
+name: APT repository
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: apt-repo
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      # A plain clone, because this is a SHA-256 repository. Only the scripts are needed.
+      - name: Check out
+        run: |
+          git clone --depth 1 --branch "${{ github.event.repository.default_branch }}" \
+            "https://github.com/$GITHUB_REPOSITORY.git" .
+          git log -1 --format='%H %s'
+
+      - name: Import the signing key
+        env:
+          APT_SIGNING_KEY: ${{ secrets.APT_SIGNING_KEY }}
+        run: |
+          if [[ -z "$APT_SIGNING_KEY" ]]; then
+            echo "::error::Add the APT_SIGNING_KEY repository secret (see scripts/apt-signing-key.sh)"
+            exit 1
+          fi
+          export GNUPGHOME="$RUNNER_TEMP/gnupg"
+          mkdir -m 700 "$GNUPGHOME"
+          echo "GNUPGHOME=$GNUPGHOME" >> "$GITHUB_ENV"
+          printf '%s\n' "$APT_SIGNING_KEY" | gpg --batch --import
+          fpr=$(gpg --list-secret-keys --with-colons | awk -F: '/^fpr/{print $10; exit}')
+          echo "APT_KEY=$fpr" >> "$GITHUB_ENV"
+          echo "Signing with $fpr"
+
+      # The last three releases: the newest for updates, the older ones so a
+      # downgrade is possible if a release turns out to be broken.
+      - name: Download the packages
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir debs
+          gh release list --repo "$GITHUB_REPOSITORY" --exclude-drafts --exclude-pre-releases \
+            --limit 3 --json tagName -q '.[].tagName' |
+          while read -r tag; do
+            gh release download "$tag" --repo "$GITHUB_REPOSITORY" --pattern '*.deb' --dir debs
+          done
+          ls -l debs
+
+      - name: Build the repository
+        run: scripts/build-apt-repo.sh debs site "$APT_KEY"
+
+      - name: Upload the site
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-24.04
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v5

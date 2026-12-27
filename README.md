@@ -57,7 +57,7 @@ Download the `.deb` file and install it:
 sudo apt install ./yourflix_*_amd64.deb
 ```
 
-It works on Ubuntu 24.04 and newer, Debian 13 and newer, and distributions based on them, like Linux Mint 22 and Pop!_OS 24.04. YourFlix then shows up in your app menu.
+It works on Ubuntu 24.04 and newer, Debian 13 and newer, and distributions based on them, like Linux Mint 22 and Pop!_OS 24.04. YourFlix then shows up in your app menu, and new versions arrive through Software Updater.
 
 ### Other distributions
 
@@ -69,7 +69,7 @@ cd yourflix-*-linux-x64
 ./install.sh
 ```
 
-This installs YourFlix in your home directory with an app menu entry, no root needed. To update, run `install.sh` from a newer download. To remove it, run `./install.sh --uninstall`.
+This installs YourFlix in your home directory with an app menu entry, no root needed. YourFlix tells you when a new version is out. To update, run `install.sh` from the newer download. To remove it, run `./install.sh --uninstall`.
 
 Each release also has a `SHA256SUMS` file if you want to verify your download.
 
@@ -98,6 +98,10 @@ Yes, with your own free key from OMDb, since IMDb doesn't give keys to individua
 ### Does YourFlix need an internet connection?
 
 Only to fetch details for new titles and to watch trailers. Details and images are cached on your computer, so your library works offline. [More on where things are stored](docs/storage.md).
+
+### How do I get updates?
+
+With the `.deb`, new versions arrive through Software Updater, like your other apps. With the tarball, YourFlix tells you when a new version is out. [More on getting updates](docs/updates.md).
 
 ### Where does YourFlix keep its data, and how much space does it use?
 

@@ -1,8 +1,10 @@
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../core/models.dart';
 import '../core/tmdb.dart';
+import '../core/updates.dart';
 import 'settings_page.dart';
 import 'theme.dart';
 import 'widgets.dart';
@@ -20,6 +22,7 @@ class _HomePageState extends State<HomePage> {
   bool _searching = false;
   String _query = '';
   bool _tmdbBannerHidden = false;
+  bool _updateBannerHidden = false;
   double _scrollOffset = 0;
   String? _heroId;
 
@@ -89,16 +92,26 @@ class _HomePageState extends State<HomePage> {
       body: Stack(children: [
         Positioned.fill(child: body),
         Positioned(left: 0, right: 0, top: 0, child: _topBar(lib.status)),
-        if (lib.metadataUnavailable && lib.config.libraries.isNotEmpty && !_tmdbBannerHidden)
-          Positioned(
-            right: 16,
-            bottom: 16,
-            child: _TmdbBanner(
-              rejected: lib.keyRejected,
-              source: lib.config.effectiveSource.label,
-              onClose: () => setState(() => _tmdbBannerHidden = true),
-            ),
-          ),
+        Positioned(
+          right: 16,
+          bottom: 16,
+          child: Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+            if (lib.availableUpdate != null && !_updateBannerHidden) ...[
+              _UpdateBanner(
+                version: lib.availableUpdate!,
+                onSkip: () => lib.skipUpdate(lib.availableUpdate!),
+                onClose: () => setState(() => _updateBannerHidden = true),
+              ),
+              const SizedBox(height: 12),
+            ],
+            if (lib.metadataUnavailable && lib.config.libraries.isNotEmpty && !_tmdbBannerHidden)
+              _TmdbBanner(
+                rejected: lib.keyRejected,
+                source: lib.config.effectiveSource.label,
+                onClose: () => setState(() => _tmdbBannerHidden = true),
+              ),
+          ]),
+        ),
         if (lib.status.isNotEmpty)
           Positioned(
             left: 16,
@@ -444,6 +457,61 @@ class _TmdbBanner extends StatelessWidget {
               IconButton(tooltip: 'Hide', icon: const Icon(Icons.close, size: 18), onPressed: onClose),
             ],
           ),
+        ),
+      ),
+    );
+  }
+}
+
+/// "A new version is out", with how to get it for the way YourFlix was installed.
+class _UpdateBanner extends StatelessWidget {
+  final String version;
+  final VoidCallback onSkip;
+  final VoidCallback onClose;
+  const _UpdateBanner({required this.version, required this.onSkip, required this.onClose});
+
+  static String howTo(InstallKind kind) => switch (kind) {
+        InstallKind.apt => 'Install it from Software Updater, or run sudo apt upgrade.',
+        InstallKind.deb => 'Download the new .deb file from the release page and install it.',
+        InstallKind.home => 'Download the new .tar.xz file from the release page and run install.sh again.',
+        InstallKind.other => 'Get it from the release page.',
+      };
+
+  @override
+  Widget build(BuildContext context) {
+    final kind = Updates.installKind;
+    return Material(
+      color: YF.surfaceHigh,
+      elevation: 6,
+      borderRadius: BorderRadius.circular(10),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 420),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 4, 12),
+          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            const Padding(
+              padding: EdgeInsets.only(top: 2),
+              child: Icon(Icons.system_update_alt, size: 20, color: Colors.greenAccent),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text('YourFlix $version is available', style: const TextStyle(fontWeight: FontWeight.w700)),
+                const SizedBox(height: 4),
+                Text('You have ${Updates.currentVersion}. ${howTo(kind)}',
+                    style: const TextStyle(color: YF.textDim, height: 1.4)),
+                const SizedBox(height: 8),
+                Wrap(spacing: 8, runSpacing: 8, children: [
+                  FilledButton(
+                    onPressed: () => launchUrl(Uri.parse(Updates.releasePage(version))),
+                    child: Text(kind == InstallKind.apt ? "What's new" : 'Get the update'),
+                  ),
+                  TextButton(onPressed: onSkip, child: const Text('Skip this version')),
+                ]),
+              ]),
+            ),
+            IconButton(tooltip: 'Remind me later', icon: const Icon(Icons.close, size: 18), onPressed: onClose),
+          ]),
         ),
       ),
     );

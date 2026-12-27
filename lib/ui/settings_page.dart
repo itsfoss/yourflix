@@ -8,6 +8,7 @@ import '../core/omdb.dart';
 import '../core/paths.dart';
 import '../core/storage.dart';
 import '../core/tmdb.dart';
+import '../core/updates.dart';
 import 'home_page.dart';
 import 'theme.dart';
 
@@ -101,6 +102,9 @@ class SettingsPage extends StatelessWidget {
             const SizedBox(height: 36),
             const _Section('Storage'),
             const StorageSection(),
+            const SizedBox(height: 36),
+            const _Section('Updates'),
+            const UpdatesSection(),
             const SizedBox(height: 36),
             const _Section('About'),
             const AboutSection(),
@@ -437,6 +441,91 @@ class _StorageSectionState extends State<StorageSection> {
           Expanded(child: SelectableText(where, style: const TextStyle(color: YF.textDim, fontSize: 12))),
         ]),
       );
+}
+
+/// The running version, the daily update check, and a way to check right now.
+class UpdatesSection extends StatefulWidget {
+  const UpdatesSection({super.key});
+
+  @override
+  State<UpdatesSection> createState() => _UpdatesSectionState();
+}
+
+class _UpdatesSectionState extends State<UpdatesSection> {
+  bool _checking = false;
+  String? _result;
+
+  Future<void> _checkNow() async {
+    final lib = LibraryScope.read(context);
+    setState(() {
+      _checking = true;
+      _result = null;
+    });
+    final latest = await lib.checkForUpdates(force: true);
+    if (!mounted) return;
+    setState(() {
+      _checking = false;
+      _result = latest == null
+          ? "Couldn't reach GitHub. Check your internet connection and try again."
+          : Updates.isNewer(latest, Updates.currentVersion)
+              ? 'YourFlix $latest is available. ${_howTo()}'
+              : "You're on the latest version.";
+    });
+  }
+
+  String _howTo() => switch (Updates.installKind) {
+        InstallKind.apt => 'Install it from Software Updater, or run sudo apt upgrade.',
+        _ => 'Get it from the release page.',
+      };
+
+  @override
+  Widget build(BuildContext context) {
+    final lib = LibraryScope.of(context);
+    const dim = TextStyle(color: YF.textDim, height: 1.5);
+    if (Updates.currentVersion.isEmpty) {
+      return const Text('This is a development build, so it never checks for updates.', style: dim);
+    }
+    final viaApt = Updates.installKind == InstallKind.apt;
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Text(
+        viaApt
+            ? 'You have YourFlix ${Updates.currentVersion}. New versions arrive through Software Updater, '
+                'like your other apps.'
+            : 'You have YourFlix ${Updates.currentVersion}.',
+        style: dim,
+      ),
+      SwitchListTile(
+        contentPadding: EdgeInsets.zero,
+        value: lib.config.checkUpdates,
+        onChanged: lib.setCheckUpdates,
+        title: const Text('Tell me when a new version is out'),
+        subtitle: const Text(
+          'Once a day, YourFlix asks GitHub for the latest version number. Nothing else is sent, '
+          'and nothing is downloaded.',
+          style: TextStyle(color: YF.textDim, fontSize: 13),
+        ),
+      ),
+      const SizedBox(height: 4),
+      Wrap(spacing: 12, runSpacing: 12, children: [
+        OutlinedButton.icon(
+          onPressed: _checking ? null : _checkNow,
+          icon: _checking
+              ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
+              : const Icon(Icons.refresh, size: 18),
+          label: const Text('Check now'),
+        ),
+        TextButton.icon(
+          onPressed: () => launchUrl(Uri.parse(Updates.releasesPage)),
+          icon: const Icon(Icons.open_in_new, size: 16),
+          label: const Text('All releases'),
+        ),
+      ]),
+      if (_result != null) ...[
+        const SizedBox(height: 10),
+        Text(_result!, style: dim),
+      ],
+    ]);
+  }
 }
 
 /// Who makes YourFlix, where to report bugs, and data credits.

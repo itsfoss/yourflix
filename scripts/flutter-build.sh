@@ -14,9 +14,11 @@ if [[ -z "$key" && -f .tmdb-key ]]; then
   key=$(tr -d '[:space:]' < .tmdb-key)
 fi
 
-defines=()
+# The app shows its version and compares it with the latest release on GitHub.
+version=$(sed -n 's/^version:[[:space:]]*//p' pubspec.yaml)
+defines=(--dart-define=APP_VERSION="${version%%+*}")
 if [[ -n "$key" ]]; then
-  defines=(--dart-define=TMDB_KEY="$key")
+  defines+=(--dart-define=TMDB_KEY="$key")
   echo "Building with the built-in TMDB key."
 else
   echo "No built-in TMDB key (set YOURFLIX_TMDB_KEY or create .tmdb-key). Users will need their own." >&2

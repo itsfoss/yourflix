@@ -15,6 +15,7 @@ Future<void> main() async {
   runApp(YourFlixApp(library: library));
   // Pick up files added or removed since last run.
   if (library.config.libraries.isNotEmpty) library.scan();
+  library.checkForUpdates();
   SmokeRunner.run(library);
 }
 

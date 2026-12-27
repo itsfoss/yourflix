@@ -8,6 +8,9 @@
 # Needs a repository secret TMDB_KEY with the built-in TMDB API key. Release
 # builds fail without it, so nobody gets a release that can't fetch posters.
 #
+# With the APT_SIGNING_KEY secret (see apt-repo.yml), the .deb also sets up the
+# YourFlix APT repository, so users get later versions through system updates.
+#
 # Optional repository variables DEB_MAINTAINER_NAME and DEB_MAINTAINER_EMAIL set
 # the .deb's Maintainer field. Without them it uses the GitHub user who pushed
 # the tag, with their GitHub no-reply address.
@@ -72,6 +75,22 @@ jobs:
           flutter pub get
           flutter analyze
           flutter test
+
+      # Only the public key goes into the package, for apt to check signatures with.
+      - name: Export the APT repository's public key
+        env:
+          APT_SIGNING_KEY: ${{ secrets.APT_SIGNING_KEY }}
+        run: |
+          if [[ -z "$APT_SIGNING_KEY" ]]; then
+            echo "::warning::No APT_SIGNING_KEY secret: this .deb won't set up the APT repository"
+            exit 0
+          fi
+          export GNUPGHOME="$RUNNER_TEMP/gnupg"
+          mkdir -m 700 "$GNUPGHOME"
+          printf '%s\n' "$APT_SIGNING_KEY" | gpg --batch --import
+          gpg --batch --export > "$RUNNER_TEMP/yourflix-archive-keyring.gpg"
+          rm -rf "$GNUPGHOME"
+          echo "YOURFLIX_APT_KEYRING=$RUNNER_TEMP/yourflix-archive-keyring.gpg" >> "$GITHUB_ENV"
 
       - name: Build the .deb
         env:
