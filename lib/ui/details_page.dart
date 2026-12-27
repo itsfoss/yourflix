@@ -3,6 +3,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../core/library.dart';
 import '../core/models.dart';
+import '../core/metadata_source.dart';
 import '../core/tmdb.dart';
 import 'home_page.dart';
 import 'theme.dart';
@@ -80,7 +81,8 @@ class _DetailsPageState extends State<DetailsPage> {
               ]),
               const SizedBox(height: 36),
               _about(),
-              if (meta != null && meta.cast.isNotEmpty) ...[
+              // IMDb data has no cast photos; its names are listed under Starring instead.
+              if (meta != null && meta.cast.any((c) => c.profilePath != null)) ...[
                 const SizedBox(height: 36),
                 const Text('Cast', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700)),
                 const SizedBox(height: 14),
@@ -143,7 +145,7 @@ class _DetailsPageState extends State<DetailsPage> {
             (lib.progress[item.moviePath]?.finished ?? false) ? 'Watched' : 'Mark Watched',
             () => lib.setWatched(item.moviePath!, !(lib.progress[item.moviePath]?.finished ?? false)),
           ),
-        if (lib.tmdb != null) _SecondaryButton(Icons.manage_search, 'Fix Match', () => _fixMatch(lib)),
+        if (lib.source != null) _SecondaryButton(Icons.manage_search, 'Fix Match', () => _fixMatch(lib)),
       ]),
     ]);
   }
@@ -156,9 +158,10 @@ class _DetailsPageState extends State<DetailsPage> {
   Widget _about() {
     final meta = item.meta;
     if (meta == null) {
+      final source = LibraryScope.read(context).config.effectiveSource.label;
       return Text(
         item.matchAttempted
-            ? 'No details found on TMDB for "${item.parsedTitle}". Use Fix Match to pick the right title.'
+            ? 'No details found on $source for "${item.parsedTitle}". Use Fix Match to pick the right title.'
             : 'Details will appear once TMDB is set up in Settings.',
         style: const TextStyle(color: YF.textDim),
       );
@@ -179,7 +182,8 @@ class _DetailsPageState extends State<DetailsPage> {
             if (meta.director != null && meta.director!.isNotEmpty)
               _fact(item.isShow ? 'Created by' : 'Director', meta.director!),
             if (meta.cast.isNotEmpty) _fact('Starring', meta.cast.take(4).map((c) => c.name).join(', ')),
-            if (meta.voteCount > 0) _fact('TMDB rating', '${meta.rating.toStringAsFixed(1)}/10 from ${meta.voteCount} votes'),
+            if (meta.voteCount > 0)
+              _fact('${meta.source.label} rating', '${meta.rating.toStringAsFixed(1)}/10 from ${meta.voteCount} votes'),
             Wrap(spacing: 8, children: [
               if (meta.imdbId != null && meta.imdbId!.isNotEmpty)
                 TextButton.icon(
@@ -187,12 +191,13 @@ class _DetailsPageState extends State<DetailsPage> {
                   icon: const Icon(Icons.open_in_new, size: 16),
                   label: const Text('IMDb'),
                 ),
-              TextButton.icon(
-                onPressed: () => launchUrl(
-                    Uri.parse('https://www.themoviedb.org/${item.isShow ? 'tv' : 'movie'}/${meta.tmdbId}')),
-                icon: const Icon(Icons.open_in_new, size: 16),
-                label: const Text('TMDB'),
-              ),
+              if (meta.tmdbId != null)
+                TextButton.icon(
+                  onPressed: () => launchUrl(
+                      Uri.parse('https://www.themoviedb.org/${item.isShow ? 'tv' : 'movie'}/${meta.tmdbId}')),
+                  icon: const Icon(Icons.open_in_new, size: 16),
+                  label: const Text('TMDB'),
+                ),
             ]),
           ]),
         ),
@@ -273,7 +278,8 @@ class _DetailsPageState extends State<DetailsPage> {
   Future<void> _fixMatch(Library lib) async {
     final picked = await showDialog<SearchResult>(
       context: context,
-      builder: (_) => _FixMatchDialog(tmdb: lib.tmdb!, kind: item.kind, initialQuery: item.parsedTitle, year: item.parsedYear),
+      builder: (_) =>
+          _FixMatchDialog(api: lib.source!, kind: item.kind, initialQuery: item.parsedTitle, year: item.parsedYear),
     );
     if (picked == null || !mounted) return;
     try {
@@ -380,11 +386,11 @@ class _EpisodeTile extends StatelessWidget {
 }
 
 class _FixMatchDialog extends StatefulWidget {
-  final Tmdb tmdb;
+  final MetadataSource api;
   final MediaKind kind;
   final String initialQuery;
   final int? year;
-  const _FixMatchDialog({required this.tmdb, required this.kind, required this.initialQuery, this.year});
+  const _FixMatchDialog({required this.api, required this.kind, required this.initialQuery, this.year});
 
   @override
   State<_FixMatchDialog> createState() => _FixMatchDialogState();
@@ -414,7 +420,7 @@ class _FixMatchDialogState extends State<_FixMatchDialog> {
       _error = null;
     });
     try {
-      final r = await widget.tmdb.search(_query.text.trim(), widget.kind);
+      final r = await widget.api.search(_query.text.trim(), widget.kind);
       if (mounted) setState(() => _results = r);
     } catch (e) {
       if (mounted) setState(() => _error = '$e');
@@ -437,7 +443,8 @@ class _FixMatchDialogState extends State<_FixMatchDialog> {
                 controller: _query,
                 autofocus: true,
                 onSubmitted: (_) => _search(),
-                decoration: const InputDecoration(labelText: 'Search TMDB', border: OutlineInputBorder()),
+                decoration: InputDecoration(
+                    labelText: 'Search ${widget.api.source.label}', border: const OutlineInputBorder()),
               ),
             ),
             const SizedBox(width: 10),

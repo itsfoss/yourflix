@@ -94,7 +94,8 @@ class _HomePageState extends State<HomePage> {
             right: 16,
             bottom: 16,
             child: _TmdbBanner(
-              rejected: lib.tmdbKeyRejected,
+              rejected: lib.keyRejected,
+              source: lib.config.effectiveSource.label,
               onClose: () => setState(() => _tmdbBannerHidden = true),
             ),
           ),
@@ -394,8 +395,9 @@ Future<void> pickLibraryFolder(BuildContext context) async {
 /// Reminder that posters and details are off until a working TMDB key is added.
 class _TmdbBanner extends StatelessWidget {
   final bool rejected;
+  final String source;
   final VoidCallback onClose;
-  const _TmdbBanner({required this.rejected, required this.onClose});
+  const _TmdbBanner({required this.rejected, required this.source, required this.onClose});
 
   @override
   Widget build(BuildContext context) {
@@ -420,13 +422,13 @@ class _TmdbBanner extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      rejected ? 'TMDB key not working' : 'Posters and details are off',
+                      rejected ? '$source key not working' : 'Posters and details are off',
                       style: const TextStyle(fontWeight: FontWeight.w700),
                     ),
                     const SizedBox(height: 4),
                     Text(
                       rejected
-                          ? 'TMDB rejected the key in use. Add a working key to get posters and details back.'
+                          ? '$source rejected the key in use. Add a working key to get posters and details back.'
                           : 'Add a free TMDB API key to see posters, summaries, cast and ratings.',
                       style: const TextStyle(color: YF.textDim, height: 1.4),
                     ),

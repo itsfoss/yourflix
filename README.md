@@ -20,7 +20,9 @@ YourFlix is a regular desktop app. Point it at your folders and it shows your co
 - Movies and TV shows are recognised from file and folder names (`Movie Name (2010).mkv`, `Show/Season 1/Show.S01E02.mkv`, `1x02` and so on)
 - Posters, backdrops, summaries, cast, genres, ratings, trailers and episode thumbnails from [TMDB](https://www.themoviedb.org/)
 - Works out of the box with a built-in TMDB key, or use your own
+- Optional IMDb data (plots and IMDb ratings) with your own free key
 - Fix Match when a title is detected wrongly
+- See how much disk space YourFlix's cache and data use, in Settings
 - Continue Watching, resume where you left off, and next-episode autoplay
 - Works offline once your library is loaded: details and images are cached on your computer
 - Built-in player using libmpv, with hardware decoding and support for almost any format
@@ -137,6 +139,19 @@ The year matters for movies with common names or remakes. Without it, YourFlix t
 
 Release tags like `1080p`, `x264` or `[group]` are ignored, so you don't have to rename everything.
 
+## Fixing a wrong match
+
+Sometimes YourFlix picks the wrong title. A file called `Spring.mkv` might show up as some other film called Spring, or a remake instead of the original. You can fix that in a few clicks:
+
+1. Open the title from your library.
+2. Click **Fix Match** below the title.
+3. YourFlix searches with the name it read from your file. If the right title isn't listed, edit the search and press `Enter`. Adding the year helps.
+4. Click the right result. The poster, summary and episode details update straight away.
+
+Your choice sticks. Refreshing details later looks the title up by its ID, not its name, so YourFlix won't go back to the wrong match. The same happens when you switch between TMDB and IMDb: titles are carried over by their IMDb ID.
+
+Fix Match searches the source you picked in Settings, TMDB or IMDb. If a title found no match at all, the details page says so and you can use Fix Match the same way.
+
 ## TMDB API key
 
 Posters and details come from TMDB. Release builds include a YourFlix API key, so this works out of the box.
@@ -155,13 +170,34 @@ The key isn't in this repository. The build scripts read it from the `YOURFLIX_T
 
 If you fork YourFlix, please register your own key for your builds.
 
+## Using IMDb instead of TMDB
+
+TMDB is the default source, and it gives you the most: backdrops, cast photos and episode thumbnails. If you prefer IMDb plots and IMDb ratings, you can switch to IMDb with your own key.
+
+IMDb doesn't hand out API keys to individuals, so YourFlix gets IMDb data through [OMDb](https://www.omdbapi.com/), an independent service with free keys. To set it up:
+
+1. Request a key on the [OMDb API key page](https://www.omdbapi.com/apikey.aspx). The free plan allows 1,000 requests a day.
+2. Open the activation link OMDb emails you.
+3. In YourFlix, go to Settings -> IMDb, paste the key and click **Test & Save**.
+4. In Settings -> Movie and TV details, pick **IMDb**.
+
+YourFlix then fetches your titles again from IMDb. A movie takes 1 request and a TV show 1 more per season, so most libraries fit in a day. If you hit the daily limit, YourFlix stops and keeps the details it has. Click Refresh all details the next day to finish.
+
+A few things to know before you switch:
+
+- IMDb data has posters, but no backdrops, cast photos or episode thumbnails. Episodes get titles only.
+- The IMDb option stays greyed out until you add a key. Without one, YourFlix always uses TMDB.
+- Removing your IMDb key switches YourFlix back to TMDB.
+
 ## Where things are stored
 
 | What | Where |
 |---|---|
-| Settings and your own API key | `~/.config/yourflix/config.json` (readable only by you) |
+| Settings and your own API keys | `~/.config/yourflix/config.json` (readable only by you) |
 | Library index and watch progress | `~/.local/share/yourflix/` |
 | Cached posters and images | `~/.cache/yourflix/images/` |
+
+Settings -> Storage shows how much space each of these takes. It's measured in the background when you open Settings, so it doesn't slow anything down. Your video files aren't counted.
 
 ## Ideas for the future
 
@@ -169,11 +205,11 @@ These are ideas, not promises. Some may never happen.
 
 - A tab or some other way to browse movies by category
 - An option to add an OpenSubtitles API key and download subtitles automatically
-- An About section with links to this repository, a proper help page and FAQs
+- A proper help page and FAQs
 - Import and export of your library data and watch progress
 - A maintenance check that removes unused thumbnail images and gets the disk space back
 
-Have an idea or found a bug? [Open an issue](https://github.com/itsfoss/yourflix/issues).
+Have an idea or found a bug? [Open an issue](https://github.com/itsfoss/yourflix/issues) or use the [It's FOSS contact form](https://itsfoss.com/contact-us/).
 
 ## Made with AI assistance
 
@@ -181,7 +217,9 @@ YourFlix was developed with the help of AI coding tools. It's young software, so
 
 ## Credits
 
-This product uses the TMDB API but is not endorsed or certified by TMDB.
+YourFlix is open source software developed by [It's FOSS](https://itsfoss.com/).
+
+This product uses the TMDB API but is not endorsed or certified by TMDB. IMDb data is provided by [OMDb](https://www.omdbapi.com/).
 
 Playback is powered by [mpv](https://mpv.io/) through [media_kit](https://github.com/media-kit/media-kit). The interface is built with [Flutter](https://flutter.dev/).
 

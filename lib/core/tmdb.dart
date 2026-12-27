@@ -3,37 +3,11 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
+import 'metadata_source.dart';
 import 'models.dart';
 
-class TmdbException implements Exception {
-  final String message;
-
-  /// TMDB couldn't be reached at all (offline, or blocked by the internet provider).
-  final bool offline;
-
-  /// TMDB refused the API key.
-  final bool rejected;
-
-  TmdbException(this.message, {this.offline = false, this.rejected = false});
-  @override
-  String toString() => message;
-}
-
-class SearchResult {
-  final int id;
-  final MediaKind kind;
-  final String title;
-  final String? date;
-  final String? posterPath;
-  final String overview;
-
-  SearchResult(this.id, this.kind, this.title, this.date, this.posterPath, this.overview);
-
-  String get year => (date != null && date!.length >= 4) ? date!.substring(0, 4) : '';
-}
-
 /// Small TMDB v3 client. Accepts either a v3 API key or a v4 read access token.
-class Tmdb {
+class Tmdb implements MetadataSource {
   // Both hosts are official. Some ISPs (several in India, for example) block or reset
   // api.themoviedb.org, so we fall back to the other and stick with whichever works.
   static const _hosts = ['api.themoviedb.org', 'api.tmdb.org'];
@@ -56,7 +30,8 @@ class Tmdb {
   /// v4 tokens are JWTs; v3 keys are 32 hex characters.
   bool get _isToken => key.startsWith('eyJ');
 
-  static String image(String path, String size) => '$imageBase/$size$path';
+  /// Image URL for a TMDB path. IMDb-sourced posters are already full URLs.
+  static String image(String path, String size) => path.startsWith('http') ? path : '$imageBase/$size$path';
 
   Future<Map<String, dynamic>> _get(String path, [Map<String, String> params = const {}]) async {
     final query = {'language': language, ...params, if (!_isToken) 'api_key': key};
@@ -77,26 +52,31 @@ class Tmdb {
       }
     }
     if (res == null) {
-      throw TmdbException(
+      throw MetadataException(
           "Couldn't connect to TMDB. Check your internet connection. Some internet providers block TMDB; "
           'switching DNS (to 1.1.1.1, for example) or using a VPN usually fixes it.',
           offline: true);
     }
-    if (res.statusCode == 401) throw TmdbException('TMDB rejected the API key.', rejected: true);
+    if (res.statusCode == 401) throw MetadataException('TMDB rejected the API key.', rejected: true);
     if (res.statusCode == 429) {
       await Future.delayed(const Duration(seconds: 2));
       return _get(path, params);
     }
-    if (res.statusCode != 200) throw TmdbException('TMDB error ${res.statusCode}');
+    if (res.statusCode != 200) throw MetadataException('TMDB error ${res.statusCode}');
     return jsonDecode(utf8.decode(res.bodyBytes)) as Map<String, dynamic>;
   }
 
-  /// Throws [TmdbException] if the key doesn't work.
+  @override
+  MetaSource get source => MetaSource.tmdb;
+
+  /// Throws [MetadataException] if the key doesn't work.
+  @override
   Future<void> validate() async {
     final json = await _get('/authentication');
-    if (json['success'] != true) throw TmdbException('TMDB rejected the API key.', rejected: true);
+    if (json['success'] != true) throw MetadataException('TMDB rejected the API key.', rejected: true);
   }
 
+  @override
   Future<List<SearchResult>> search(String query, MediaKind kind, {int? year}) async {
     final isMovie = kind == MediaKind.movie;
     final json = await _get(isMovie ? '/search/movie' : '/search/tv', {
@@ -106,7 +86,8 @@ class Tmdb {
     });
     return (json['results'] as List).map((r) {
       return SearchResult(
-        r['id'],
+        MetaSource.tmdb,
+        '${r['id']}',
         kind,
         (isMovie ? r['title'] : r['name']) ?? '',
         isMovie ? r['release_date'] : r['first_air_date'],
@@ -121,6 +102,45 @@ class Tmdb {
     var results = await search(title, kind, year: year);
     if (results.isEmpty && year != null) results = await search(title, kind);
     return results.isEmpty ? null : results.first;
+  }
+
+  @override
+  Future<Metadata?> matchByName(String title, MediaKind kind, {int? year, Iterable<int> seasons = const []}) async {
+    final hit = await bestMatch(title, kind, year: year);
+    return hit == null ? null : details(hit.id, kind, seasons: seasons);
+  }
+
+  @override
+  Future<Metadata> details(String id, MediaKind kind,
+      {Iterable<int> seasons = const [], Map<String, EpisodeMeta> keepEpisodes = const {}}) async {
+    final tmdbId = int.parse(id);
+    if (kind == MediaKind.movie) return movie(tmdbId);
+    final meta = (await show(tmdbId)).withEpisodes(keepEpisodes);
+    return meta.withEpisodes({...meta.episodes, ...await this.seasons(meta, seasons)});
+  }
+
+  @override
+  Future<Map<String, EpisodeMeta>> seasons(Metadata show, Iterable<int> seasons) async {
+    final out = <String, EpisodeMeta>{};
+    if (show.tmdbId == null) return out;
+    for (final s in seasons) {
+      try {
+        out.addAll(await season(show.tmdbId!, s));
+      } on MetadataException catch (e) {
+        if (e.offline || e.rejected) rethrow;
+      } catch (_) {}
+    }
+    return out;
+  }
+
+  @override
+  String? idOf(Metadata m) => m.source == MetaSource.tmdb ? m.tmdbId?.toString() : null;
+
+  @override
+  Future<String?> idForImdb(String imdbId, MediaKind kind) async {
+    final j = await _get('/find/$imdbId', {'external_source': 'imdb_id'});
+    final hits = (j[kind == MediaKind.movie ? 'movie_results' : 'tv_results'] as List?) ?? const [];
+    return hits.isEmpty ? null : '${hits.first['id']}';
   }
 
   Future<Metadata> movie(int id) async {

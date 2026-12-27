@@ -8,7 +8,9 @@ import 'package:path/path.dart' as p;
 import 'config.dart';
 import 'filename_parser.dart';
 import 'image_cache.dart';
+import 'metadata_source.dart';
 import 'models.dart';
+import 'omdb.dart';
 import 'paths.dart';
 import 'tmdb.dart';
 
@@ -34,13 +36,23 @@ class Library extends ChangeNotifier {
   String status = '';
   Timer? _saveTimer;
 
-  /// Set when TMDB rejects the key in use, so the UI can ask for a working one.
+  /// Set when TMDB or OMDb rejects the key in use, so the UI can ask for a working one.
   bool tmdbKeyRejected = false;
+  bool omdbKeyRejected = false;
 
   Tmdb? get tmdb => config.hasTmdbKey ? Tmdb(config.effectiveTmdbKey, language: config.language) : null;
+  Omdb? get omdb => config.hasOmdbKey ? Omdb(config.omdbKey) : null;
+
+  /// The source new matches, refreshes and Fix Match use. Null when it has no key.
+  MetadataSource? get source => config.effectiveSource == MetaSource.imdb ? omdb : tmdb;
+
+  MetadataSource? _sourceFor(MetaSource s) => s == MetaSource.imdb ? omdb : tmdb;
+
+  /// The key of the source in use was rejected.
+  bool get keyRejected => config.effectiveSource == MetaSource.imdb ? omdbKeyRejected : tmdbKeyRejected;
 
   /// Posters and details can't be fetched: no key at all, or the one in use was rejected.
-  bool get metadataUnavailable => !config.hasTmdbKey || tmdbKeyRejected;
+  bool get metadataUnavailable => source == null || keyRejected;
 
   List<LibraryItem> get movies => items.where((i) => !i.isShow).toList()..sort(_byTitle);
   List<LibraryItem> get shows => items.where((i) => i.isShow).toList()..sort(_byTitle);
@@ -79,6 +91,27 @@ class Library extends ChangeNotifier {
       if (i.meta == null) i.matchAttempted = false;
     }
     unawaited(matchAll());
+  }
+
+  /// Save the user's OMDb key. Removing it while IMDb is the source switches back to TMDB.
+  Future<void> setOmdbKey(String key) async {
+    final wasImdb = config.effectiveSource == MetaSource.imdb;
+    config.omdbKey = key.trim();
+    omdbKeyRejected = false;
+    if (!config.hasOmdbKey) config.preferredSource = MetaSource.tmdb;
+    await config.save();
+    notifyListeners();
+    if (wasImdb && config.effectiveSource != MetaSource.imdb) unawaited(refreshMetadata());
+  }
+
+  /// Switch between TMDB and IMDb. Already-matched titles are converted to the new
+  /// source by their IMDb id, which keeps Fix Match choices.
+  Future<void> setPreferredSource(MetaSource s) async {
+    if (config.preferredSource == s) return;
+    config.preferredSource = s;
+    await config.save();
+    notifyListeners();
+    unawaited(refreshMetadata());
   }
 
   Future<void> addLibrary(String dir) async {
@@ -163,9 +196,9 @@ class Library extends ChangeNotifier {
 
   bool _matching = false;
 
-  /// Fetch TMDB metadata for anything that doesn't have it yet.
+  /// Fetch details for anything that doesn't have them yet, from the current source.
   Future<void> matchAll() async {
-    final api = tmdb;
+    final api = source;
     if (api == null || _matching) return;
     _matching = true;
     try {
@@ -174,13 +207,14 @@ class Library extends ChangeNotifier {
         final item = todo[n];
         _setStatus('Fetching details ${n + 1}/${todo.length}: ${item.parsedTitle}');
         try {
-          final hit = await api.bestMatch(item.parsedTitle, item.kind, year: item.parsedYear);
-          if (hit != null) item.meta = await _details(api, item, hit.id);
+          final meta =
+              await api.matchByName(item.parsedTitle, item.kind, year: item.parsedYear, seasons: item.seasons);
+          if (meta != null) item.meta = meta;
           item.matchAttempted = true;
-        } on TmdbException catch (e) {
-          // A bad key or no connection fails every request: stop instead of trying each title.
-          // Items not reached keep matchAttempted false, so the next run picks them up.
-          if (_stopOn(e)) {
+        } on MetadataException catch (e) {
+          // A bad key, no connection or a used-up limit fails every request: stop instead
+          // of trying each title. Items not reached are picked up on the next run.
+          if (_stopOn(e, api.source)) {
             await _saveLibrary();
             return;
           }
@@ -193,9 +227,14 @@ class Library extends ChangeNotifier {
         notifyListeners();
       }
       // Shows already matched may have new seasons on disk.
-      for (final show in items.where((i) => i.isShow && i.meta != null)) {
+      for (final show in items.where((i) => i.isShow && i.meta?.source == api.source)) {
         final missing = show.seasons.where((s) => !show.meta!.episodes.keys.any((k) => k.startsWith('$s:')));
-        if (missing.isNotEmpty) show.meta = await _withSeasons(api, show.meta!, missing);
+        if (missing.isEmpty) continue;
+        try {
+          show.meta = show.meta!.withEpisodes({...show.meta!.episodes, ...await api.seasons(show.meta!, missing)});
+        } on MetadataException catch (e) {
+          if (_stopOn(e, api.source)) break;
+        }
       }
       _setStatus('');
       await _saveLibrary();
@@ -210,13 +249,17 @@ class Library extends ChangeNotifier {
   }
 
   /// Handles errors that make every further request pointless. Returns true to stop.
-  bool _stopOn(TmdbException e) {
+  bool _stopOn(MetadataException e, MetaSource from) {
     if (e.rejected) {
-      tmdbKeyRejected = true;
+      if (from == MetaSource.imdb) {
+        omdbKeyRejected = true;
+      } else {
+        tmdbKeyRejected = true;
+      }
       _setStatus('');
       return true;
     }
-    if (e.offline) {
+    if (e.offline || e.limitReached) {
       _setStatus(e.message);
       // The status chip shows a spinner; don't leave it spinning on an error.
       Timer(const Duration(seconds: 10), () {
@@ -241,37 +284,25 @@ class Library extends ChangeNotifier {
     ]);
   }
 
-  Future<Metadata> _details(Tmdb api, LibraryItem item, int tmdbId) async {
-    if (!item.isShow) return api.movie(tmdbId);
-    return _withSeasons(api, await api.show(tmdbId), item.seasons);
-  }
-
-  Future<Metadata> _withSeasons(Tmdb api, Metadata meta, Iterable<int> seasons) async {
-    final eps = Map<String, EpisodeMeta>.from(meta.episodes);
-    for (final s in seasons) {
-      try {
-        eps.addAll(await api.season(meta.tmdbId, s));
-      } catch (_) {}
-    }
-    return meta.withEpisodes(eps);
-  }
-
-  /// User picked a different TMDB entry in "Fix match".
+  /// User picked a different title in "Fix match".
   Future<void> rematch(LibraryItem item, SearchResult result) async {
-    final api = tmdb;
+    final api = _sourceFor(result.source);
     if (api == null) return;
-    item.meta = await _details(api, item, result.id);
+    item.meta = await api.details(result.id, item.kind, seasons: item.seasons);
     item.matchAttempted = true;
     _prefetchImages(item.meta!);
     notifyListeners();
     await _saveLibrary();
   }
 
-  /// Re-fetch details for every title. Each title keeps its current details until the
-  /// new ones have arrived, so a refresh while offline (or with TMDB blocked) loses nothing.
-  /// Matched titles are refreshed by their TMDB id, which also keeps "Fix match" choices.
+  /// Re-fetch details for every title from the current source. Each title keeps its
+  /// current details until the new ones have arrived, so a refresh while offline (or
+  /// with the service blocked) loses nothing.
+  ///
+  /// Titles are looked up by id, not by name, so Fix Match choices survive. After a
+  /// switch between TMDB and IMDb, titles are carried over by their IMDb id.
   Future<void> refreshMetadata() async {
-    final api = tmdb;
+    final api = source;
     if (api == null || _matching) return;
     _matching = true;
     try {
@@ -279,18 +310,22 @@ class Library extends ChangeNotifier {
       for (var n = 0; n < todo.length; n++) {
         final item = todo[n];
         final old = item.meta!;
+        final sameSource = old.source == api.source;
         _setStatus('Refreshing details ${n + 1}/${todo.length}: ${item.title}');
         try {
-          if (item.isShow) {
-            // Start from the old episodes, so a season that fails to load keeps what it had.
-            final fresh = (await api.show(old.tmdbId)).withEpisodes(old.episodes);
-            item.meta = await _withSeasons(api, fresh, item.seasons);
-          } else {
-            item.meta = await api.movie(old.tmdbId);
+          final id = sameSource
+              ? api.idOf(old)
+              : (old.imdbId == null ? null : await api.idForImdb(old.imdbId!, item.kind));
+          final fresh = id != null
+              ? await api.details(id, item.kind,
+                  seasons: item.seasons, keepEpisodes: sameSource ? old.episodes : const {})
+              : await api.matchByName(item.parsedTitle, item.kind, year: item.parsedYear, seasons: item.seasons);
+          if (fresh != null) {
+            item.meta = fresh;
+            _prefetchImages(fresh);
           }
-          _prefetchImages(item.meta!);
-        } on TmdbException catch (e) {
-          if (_stopOn(e)) {
+        } on MetadataException catch (e) {
+          if (_stopOn(e, api.source)) {
             await _saveLibrary();
             return;
           }

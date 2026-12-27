@@ -1,16 +1,29 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'models.dart';
 import 'paths.dart';
 
 /// User settings, stored in ~/.config/yourflix/config.json (mode 0600,
 /// because it holds API keys).
 class AppConfig {
   String tmdbKey;
+
+  /// The user's own OMDb key, for IMDb data.
+  String omdbKey;
+
+  /// The source the user picked. IMDb only takes effect with an OMDb key.
+  MetaSource preferredSource;
   List<String> libraries;
   String language;
 
-  AppConfig({this.tmdbKey = '', List<String>? libraries, this.language = 'en-US'})
+  AppConfig({
+    this.tmdbKey = '',
+    this.omdbKey = '',
+    this.preferredSource = MetaSource.tmdb,
+    List<String>? libraries,
+    this.language = 'en-US',
+  })
       : libraries = libraries ?? [];
 
   /// TMDB key compiled into the app with --dart-define=TMDB_KEY=…, the way Jellyfin
@@ -25,6 +38,12 @@ class AppConfig {
   bool get hasTmdbKey => effectiveTmdbKey.isNotEmpty;
   bool get usingBuiltInTmdbKey => !hasOwnTmdbKey && hasBuiltInTmdbKey;
 
+  bool get hasOmdbKey => omdbKey.trim().isNotEmpty;
+
+  /// The source actually used: IMDb only when picked and an OMDb key is set, else TMDB.
+  MetaSource get effectiveSource =>
+      preferredSource == MetaSource.imdb && hasOmdbKey ? MetaSource.imdb : MetaSource.tmdb;
+
   static Future<AppConfig> load() async {
     final file = File(AppPaths.configFile);
     if (!await file.exists()) return AppConfig();
@@ -32,6 +51,8 @@ class AppConfig {
       final json = jsonDecode(await file.readAsString()) as Map<String, dynamic>;
       return AppConfig(
         tmdbKey: json['tmdbKey'] as String? ?? '',
+        omdbKey: json['omdbKey'] as String? ?? '',
+        preferredSource: MetaSource.parse(json['preferredSource'] as String?),
         libraries: (json['libraries'] as List?)?.cast<String>() ?? [],
         language: json['language'] as String? ?? 'en-US',
       );
@@ -45,6 +66,8 @@ class AppConfig {
     await file.parent.create(recursive: true);
     final json = const JsonEncoder.withIndent('  ').convert({
       'tmdbKey': tmdbKey,
+      'omdbKey': omdbKey,
+      'preferredSource': preferredSource.name,
       'libraries': libraries,
       'language': language,
     });
