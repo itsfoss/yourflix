@@ -5,7 +5,7 @@
 - [TMDB API key](tmdb-key.md): the built-in key, and using your own
 - [Using IMDb instead of TMDB](imdb.md): set up a free OMDb key and switch sources
 - [Where things are stored](storage.md): settings, library data, cache and disk usage
-- [Getting updates](updates.md): the APT repository, update notices and how to turn them off
+- [Getting updates](updates.md): update notices, installing a new version and turning the check off
 - [Building from source](building.md): build, package and release YourFlix
 
 [Back to the README](../README.md)

@@ -30,6 +30,8 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-24.04
+    outputs:
+      ready: ${{ steps.key.outputs.ready }}
     steps:
       # A plain clone, because this is a SHA-256 repository. Only the scripts are needed.
       - name: Check out
@@ -38,14 +40,18 @@ jobs:
             "https://github.com/$GITHUB_REPOSITORY.git" .
           git log -1 --format='%H %s'
 
+      # Until the repository is set up, publishing a release skips this quietly.
       - name: Import the signing key
+        id: key
         env:
           APT_SIGNING_KEY: ${{ secrets.APT_SIGNING_KEY }}
         run: |
           if [[ -z "$APT_SIGNING_KEY" ]]; then
-            echo "::error::Add the APT_SIGNING_KEY repository secret (see scripts/apt-signing-key.sh)"
-            exit 1
+            echo "::notice::No APT_SIGNING_KEY secret yet, so the APT repository isn't published (see docs/building.md)"
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            exit 0
           fi
+          echo "ready=true" >> "$GITHUB_OUTPUT"
           export GNUPGHOME="$RUNNER_TEMP/gnupg"
           mkdir -m 700 "$GNUPGHOME"
           echo "GNUPGHOME=$GNUPGHOME" >> "$GITHUB_ENV"
@@ -57,6 +63,7 @@ jobs:
       # The last three releases: the newest for updates, the older ones so a
       # downgrade is possible if a release turns out to be broken.
       - name: Download the packages
+        if: steps.key.outputs.ready == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -69,15 +76,18 @@ jobs:
           ls -l debs
 
       - name: Build the repository
+        if: steps.key.outputs.ready == 'true'
         run: scripts/build-apt-repo.sh debs site "$APT_KEY"
 
       - name: Upload the site
+        if: steps.key.outputs.ready == 'true'
         uses: actions/upload-pages-artifact@v5
         with:
           path: site
 
   deploy:
     needs: build
+    if: needs.build.outputs.ready == 'true'
     runs-on: ubuntu-24.04
     environment:
       name: github-pages
