@@ -7,6 +7,7 @@ import 'package:path/path.dart' as p;
 
 import 'config.dart';
 import 'filename_parser.dart';
+import 'image_cache.dart';
 import 'models.dart';
 import 'paths.dart';
 import 'tmdb.dart';
@@ -33,7 +34,13 @@ class Library extends ChangeNotifier {
   String status = '';
   Timer? _saveTimer;
 
-  Tmdb? get tmdb => config.hasTmdbKey ? Tmdb(config.tmdbKey, language: config.language) : null;
+  /// Set when TMDB rejects the key in use, so the UI can ask for a working one.
+  bool tmdbKeyRejected = false;
+
+  Tmdb? get tmdb => config.hasTmdbKey ? Tmdb(config.effectiveTmdbKey, language: config.language) : null;
+
+  /// Posters and details can't be fetched: no key at all, or the one in use was rejected.
+  bool get metadataUnavailable => !config.hasTmdbKey || tmdbKeyRejected;
 
   List<LibraryItem> get movies => items.where((i) => !i.isShow).toList()..sort(_byTitle);
   List<LibraryItem> get shows => items.where((i) => i.isShow).toList()..sort(_byTitle);
@@ -64,6 +71,7 @@ class Library extends ChangeNotifier {
 
   Future<void> setTmdbKey(String key) async {
     config.tmdbKey = key.trim();
+    tmdbKeyRejected = false;
     await config.save();
     notifyListeners();
     // Items scanned without a key never got a chance to match.
@@ -170,11 +178,17 @@ class Library extends ChangeNotifier {
           if (hit != null) item.meta = await _details(api, item, hit.id);
           item.matchAttempted = true;
         } on TmdbException catch (e) {
+          // A bad key or no connection fails every request: stop instead of trying each title.
+          // Items not reached keep matchAttempted false, so the next run picks them up.
+          if (_stopOn(e)) {
+            await _saveLibrary();
+            return;
+          }
           _setStatus(e.message);
-          if (e.message.contains('rejected')) return;
         } catch (e) {
           debugPrint('Match failed for ${item.parsedTitle}: $e');
         }
+        if (item.meta != null) _prefetchImages(item.meta!);
         if (n % 5 == 4) await _saveLibrary();
         notifyListeners();
       }
@@ -185,9 +199,46 @@ class Library extends ChangeNotifier {
       }
       _setStatus('');
       await _saveLibrary();
+      // Libraries matched before images were pre-downloaded, or interrupted downloads.
+      // Files already on disk are skipped, so this is cheap.
+      for (final i in items) {
+        if (i.meta != null) _prefetchImages(i.meta!);
+      }
     } finally {
       _matching = false;
     }
+  }
+
+  /// Handles errors that make every further request pointless. Returns true to stop.
+  bool _stopOn(TmdbException e) {
+    if (e.rejected) {
+      tmdbKeyRejected = true;
+      _setStatus('');
+      return true;
+    }
+    if (e.offline) {
+      _setStatus(e.message);
+      // The status chip shows a spinner; don't leave it spinning on an error.
+      Timer(const Duration(seconds: 10), () {
+        if (status == e.message) _setStatus('');
+      });
+      return true;
+    }
+    return false;
+  }
+
+  /// Download the images the screens show for this title, so they work offline:
+  /// posters, the backdrop and every episode thumbnail.
+  void _prefetchImages(Metadata m) {
+    DiskImageCache.prefetch([
+      if (m.posterPath != null) ...[
+        Tmdb.image(m.posterPath!, Tmdb.posterSize),
+        Tmdb.image(m.posterPath!, Tmdb.posterLargeSize),
+      ],
+      if (m.backdropPath != null) Tmdb.image(m.backdropPath!, Tmdb.backdropSize),
+      for (final e in m.episodes.values)
+        if (e.stillPath != null) Tmdb.image(e.stillPath!, Tmdb.stillSize),
+    ]);
   }
 
   Future<Metadata> _details(Tmdb api, LibraryItem item, int tmdbId) async {
@@ -211,16 +262,53 @@ class Library extends ChangeNotifier {
     if (api == null) return;
     item.meta = await _details(api, item, result.id);
     item.matchAttempted = true;
+    _prefetchImages(item.meta!);
     notifyListeners();
     await _saveLibrary();
   }
 
+  /// Re-fetch details for every title. Each title keeps its current details until the
+  /// new ones have arrived, so a refresh while offline (or with TMDB blocked) loses nothing.
+  /// Matched titles are refreshed by their TMDB id, which also keeps "Fix match" choices.
   Future<void> refreshMetadata() async {
-    for (final i in items) {
-      i.meta = null;
-      i.matchAttempted = false;
+    final api = tmdb;
+    if (api == null || _matching) return;
+    _matching = true;
+    try {
+      final todo = items.where((i) => i.meta != null).toList();
+      for (var n = 0; n < todo.length; n++) {
+        final item = todo[n];
+        final old = item.meta!;
+        _setStatus('Refreshing details ${n + 1}/${todo.length}: ${item.title}');
+        try {
+          if (item.isShow) {
+            // Start from the old episodes, so a season that fails to load keeps what it had.
+            final fresh = (await api.show(old.tmdbId)).withEpisodes(old.episodes);
+            item.meta = await _withSeasons(api, fresh, item.seasons);
+          } else {
+            item.meta = await api.movie(old.tmdbId);
+          }
+          _prefetchImages(item.meta!);
+        } on TmdbException catch (e) {
+          if (_stopOn(e)) {
+            await _saveLibrary();
+            return;
+          }
+          debugPrint('Refresh failed for ${item.title}: ${e.message}');
+        } catch (e) {
+          debugPrint('Refresh failed for ${item.title}: $e');
+        }
+        if (n % 5 == 4) await _saveLibrary();
+        notifyListeners();
+      }
+      await _saveLibrary();
+    } finally {
+      _matching = false;
     }
-    notifyListeners();
+    // Give titles that never matched another try.
+    for (final i in items) {
+      if (i.meta == null) i.matchAttempted = false;
+    }
     await matchAll();
   }
 

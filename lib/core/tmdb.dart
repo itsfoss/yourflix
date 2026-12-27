@@ -7,7 +7,14 @@ import 'models.dart';
 
 class TmdbException implements Exception {
   final String message;
-  TmdbException(this.message);
+
+  /// TMDB couldn't be reached at all (offline, or blocked by the internet provider).
+  final bool offline;
+
+  /// TMDB refused the API key.
+  final bool rejected;
+
+  TmdbException(this.message, {this.offline = false, this.rejected = false});
   @override
   String toString() => message;
 }
@@ -32,6 +39,13 @@ class Tmdb {
   static const _hosts = ['api.themoviedb.org', 'api.tmdb.org'];
   static int _hostIndex = 0;
   static const imageBase = 'https://image.tmdb.org/t/p';
+
+  // Image sizes the UI shows. Pre-downloading uses the same ones, so the cached
+  // files are the ones the screens ask for.
+  static const posterSize = 'w342';
+  static const posterLargeSize = 'w500';
+  static const backdropSize = 'w1280';
+  static const stillSize = 'w300';
 
   final String key;
   final String language;
@@ -65,9 +79,10 @@ class Tmdb {
     if (res == null) {
       throw TmdbException(
           "Couldn't connect to TMDB. Check your internet connection. Some internet providers block TMDB; "
-          'switching DNS (to 1.1.1.1, for example) or using a VPN usually fixes it.');
+          'switching DNS (to 1.1.1.1, for example) or using a VPN usually fixes it.',
+          offline: true);
     }
-    if (res.statusCode == 401) throw TmdbException('TMDB rejected the API key.');
+    if (res.statusCode == 401) throw TmdbException('TMDB rejected the API key.', rejected: true);
     if (res.statusCode == 429) {
       await Future.delayed(const Duration(seconds: 2));
       return _get(path, params);
@@ -79,7 +94,7 @@ class Tmdb {
   /// Throws [TmdbException] if the key doesn't work.
   Future<void> validate() async {
     final json = await _get('/authentication');
-    if (json['success'] != true) throw TmdbException('TMDB rejected the API key.');
+    if (json['success'] != true) throw TmdbException('TMDB rejected the API key.', rejected: true);
   }
 
   Future<List<SearchResult>> search(String query, MediaKind kind, {int? year}) async {

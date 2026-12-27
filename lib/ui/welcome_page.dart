@@ -3,7 +3,8 @@ import 'package:flutter/material.dart';
 import 'settings_page.dart';
 import 'theme.dart';
 
-/// First run: ask for a TMDB key. Can be skipped; the library then shows file names only.
+/// First run in a build without a built-in TMDB key: walks the user through getting their own.
+/// Can be skipped; the library then shows file names only, and the home screen keeps a reminder.
 class WelcomePage extends StatelessWidget {
   final VoidCallback onDone;
   const WelcomePage({super.key, required this.onDone});
@@ -34,8 +35,17 @@ class WelcomePage extends StatelessWidget {
                 const Text('No server, no account. Everything stays on this computer.',
                     style: TextStyle(color: YF.textDim, fontSize: 16)),
                 const SizedBox(height: 40),
-                const Text('Connect TMDB', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
+                const Text('Connect TMDB for posters and details',
+                    style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
                 const SizedBox(height: 10),
+                const Text(
+                  'YourFlix gets posters, summaries, cast and ratings from TMDB, a free community movie database. '
+                  'It needs a free API key, which takes about five minutes to get:',
+                  style: TextStyle(color: YF.textDim, height: 1.5),
+                ),
+                const SizedBox(height: 18),
+                const TmdbKeyGuide(),
+                const SizedBox(height: 6),
                 TmdbKeyForm(onSaved: onDone),
                 const SizedBox(height: 28),
                 TextButton(

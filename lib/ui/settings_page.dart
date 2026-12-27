@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../core/config.dart';
 import '../core/paths.dart';
 import '../core/tmdb.dart';
 import 'home_page.dart';
@@ -57,8 +58,24 @@ class SettingsPage extends StatelessWidget {
               Text(lib.status, style: const TextStyle(color: YF.textDim)),
             ],
             const SizedBox(height: 36),
-            const _Section('TMDB API key'),
+            const _Section('TMDB'),
+            const TmdbStatus(),
+            const SizedBox(height: 14),
             const TmdbKeyForm(),
+            if (AppConfig.hasBuiltInTmdbKey)
+              Theme(
+                data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
+                child: const ExpansionTile(
+                  tilePadding: EdgeInsets.zero,
+                  childrenPadding: EdgeInsets.only(bottom: 8),
+                  title: Text('How to get your own key', style: TextStyle(fontSize: 15)),
+                  children: [TmdbKeyGuide()],
+                ),
+              )
+            else ...[
+              const SizedBox(height: 16),
+              const TmdbKeyGuide(),
+            ],
             const SizedBox(height: 36),
             const _Section('About'),
             Text('${lib.items.length} titles · settings in ${AppPaths.configFile}',
@@ -101,6 +118,133 @@ class _Section extends StatelessWidget {
       );
 }
 
+/// One line saying which TMDB key is in use, or that there is none.
+class TmdbStatus extends StatelessWidget {
+  const TmdbStatus({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final lib = LibraryScope.of(context);
+    final c = lib.config;
+    final (IconData icon, Color color, String text) = switch (()) {
+      _ when lib.tmdbKeyRejected && c.usingBuiltInTmdbKey => (
+        Icons.error_outline,
+        YF.accent,
+        "YourFlix's built-in key stopped working. Add your own free key below to keep getting posters and details.",
+      ),
+      _ when lib.tmdbKeyRejected => (
+        Icons.error_outline,
+        YF.accent,
+        'TMDB rejected your key. Check it on your TMDB account page and paste it again.',
+      ),
+      _ when c.usingBuiltInTmdbKey => (
+        Icons.check_circle,
+        Colors.greenAccent,
+        "Posters, summaries, cast and ratings come from TMDB, using YourFlix's built-in key. "
+            'You can use your own key instead if you prefer.',
+      ),
+      _ when c.hasOwnTmdbKey => (Icons.check_circle, Colors.greenAccent, 'Using your own TMDB key.'),
+      _ => (
+        Icons.info_outline,
+        YF.textDim,
+        'Posters, summaries, cast and ratings come from TMDB, which needs a free API key. '
+            'Without one, YourFlix shows file names only.',
+      ),
+    };
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.only(top: 2),
+          child: Icon(icon, size: 18, color: color),
+        ),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Text(text, style: const TextStyle(color: YF.textDim, height: 1.5)),
+        ),
+      ],
+    );
+  }
+}
+
+/// Step-by-step instructions for getting a TMDB key, with links.
+class TmdbKeyGuide extends StatelessWidget {
+  const TmdbKeyGuide({super.key});
+
+  static Widget _link(String text, String url) => InkWell(
+    onTap: () => launchUrl(Uri.parse(url)),
+    child: Text(
+      text,
+      style: const TextStyle(color: YF.accent, decoration: TextDecoration.underline, decorationColor: YF.accent),
+    ),
+  );
+
+  Widget _step(int n, List<InlineSpan> spans) => Padding(
+    padding: const EdgeInsets.only(bottom: 12),
+    child: Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Container(
+          width: 24,
+          height: 24,
+          alignment: Alignment.center,
+          decoration: const BoxDecoration(color: YF.surfaceHigh, shape: BoxShape.circle),
+          child: Text('$n', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Padding(
+            padding: const EdgeInsets.only(top: 2),
+            child: Text.rich(
+              TextSpan(children: spans),
+              style: const TextStyle(color: YF.textDim, height: 1.5),
+            ),
+          ),
+        ),
+      ],
+    ),
+  );
+
+  static InlineSpan _w(Widget w) =>
+      WidgetSpan(alignment: PlaceholderAlignment.baseline, baseline: TextBaseline.alphabetic, child: w);
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _step(1, [
+          const TextSpan(text: 'Create a free account at '),
+          _w(_link('themoviedb.org', 'https://www.themoviedb.org/signup')),
+          const TextSpan(text: ' and confirm your email address.'),
+        ]),
+        _step(2, [
+          const TextSpan(text: 'Open your account\'s '),
+          _w(_link('Settings → API', 'https://www.themoviedb.org/settings/api')),
+          const TextSpan(
+            text:
+                ' page and request an API key. The form asks a few questions about how you will use it; '
+                'personal, non-commercial use is free.',
+          ),
+        ]),
+        _step(3, [
+          const TextSpan(text: 'Copy the '),
+          const TextSpan(
+            text: 'API Key',
+            style: TextStyle(fontWeight: FontWeight.w600, color: YF.text),
+          ),
+          const TextSpan(text: ' (or the longer '),
+          const TextSpan(
+            text: 'API Read Access Token',
+            style: TextStyle(fontWeight: FontWeight.w600, color: YF.text),
+          ),
+          const TextSpan(text: ') and paste it into the box, then choose Test & Save.'),
+        ]),
+      ],
+    );
+  }
+}
+
 /// Paste, test and save the TMDB key. Used in Settings and on first run.
 class TmdbKeyForm extends StatefulWidget {
   final VoidCallback? onSaved;
@@ -130,7 +274,7 @@ class _TmdbKeyFormState extends State<TmdbKeyForm> {
       await lib.setTmdbKey('');
       setState(() {
         _ok = true;
-        _message = 'Key removed.';
+        _message = AppConfig.hasBuiltInTmdbKey ? 'Your key removed. Using the built-in key again.' : 'Key removed.';
       });
       return;
     }
@@ -159,24 +303,6 @@ class _TmdbKeyFormState extends State<TmdbKeyForm> {
   @override
   Widget build(BuildContext context) {
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Text.rich(
-        TextSpan(children: [
-          const TextSpan(
-              text: 'Posters, summaries, cast and ratings come from TMDB. Get a free key from your TMDB account under '),
-          WidgetSpan(
-            alignment: PlaceholderAlignment.baseline,
-            baseline: TextBaseline.alphabetic,
-            child: InkWell(
-              onTap: () => launchUrl(Uri.parse('https://www.themoviedb.org/settings/api')),
-              child: const Text('Settings → API',
-                  style: TextStyle(color: YF.accent, decoration: TextDecoration.underline, decorationColor: YF.accent)),
-            ),
-          ),
-          const TextSpan(text: '. Either the API key or the Read Access Token works.'),
-        ]),
-        style: const TextStyle(color: YF.textDim, height: 1.5),
-      ),
-      const SizedBox(height: 14),
       Row(children: [
         Expanded(
           child: TextField(
@@ -184,7 +310,9 @@ class _TmdbKeyFormState extends State<TmdbKeyForm> {
             obscureText: _obscure,
             onSubmitted: (_) => _save(),
             decoration: InputDecoration(
-              labelText: 'API key or Read Access Token',
+              labelText: AppConfig.hasBuiltInTmdbKey
+                  ? 'Your own API key or Read Access Token (optional)'
+                  : 'API key or Read Access Token',
               border: const OutlineInputBorder(),
               suffixIcon: IconButton(
                 tooltip: _obscure ? 'Show' : 'Hide',

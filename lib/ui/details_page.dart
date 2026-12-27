@@ -37,7 +37,7 @@ class _DetailsPageState extends State<DetailsPage> {
           top: 0,
           height: size.height * 0.75,
           child: Stack(fit: StackFit.expand, children: [
-            TmdbImage(meta?.backdropPath, size: 'w1280', alignment: Alignment.topCenter),
+            TmdbImage(meta?.backdropPath, size: Tmdb.backdropSize, alignment: Alignment.topCenter),
             const DecoratedBox(
               decoration: BoxDecoration(
                 gradient: LinearGradient(
@@ -71,7 +71,7 @@ class _DetailsPageState extends State<DetailsPage> {
                     borderRadius: BorderRadius.circular(8),
                     child: AspectRatio(
                       aspectRatio: 2 / 3,
-                      child: TmdbImage(meta?.posterPath, size: 'w500', placeholder: TitlePlaceholder(item.title)),
+                      child: TmdbImage(meta?.posterPath, size: Tmdb.posterLargeSize, placeholder: TitlePlaceholder(item.title)),
                     ),
                   ),
                 ),
@@ -338,7 +338,7 @@ class _EpisodeTile extends StatelessWidget {
                   child: AspectRatio(
                     aspectRatio: 16 / 9,
                     child: Stack(fit: StackFit.expand, children: [
-                      TmdbImage(meta?.stillPath ?? item.meta?.backdropPath, size: 'w300'),
+                      TmdbImage(meta?.stillPath ?? item.meta?.backdropPath, size: Tmdb.stillSize),
                       const Center(child: Icon(Icons.play_circle_outline, size: 36, color: Color(0xCCFFFFFF))),
                       if (prog != null) Positioned(left: 0, right: 0, bottom: 0, child: ThinProgress(prog.fraction)),
                     ]),

@@ -19,7 +19,7 @@ class TmdbImage extends StatefulWidget {
   final Alignment alignment;
 
   const TmdbImage(this.path,
-      {super.key, this.size = 'w342', this.fit = BoxFit.cover, this.placeholder, this.alignment = Alignment.center});
+      {super.key, this.size = Tmdb.posterSize, this.fit = BoxFit.cover, this.placeholder, this.alignment = Alignment.center});
 
   @override
   State<TmdbImage> createState() => _TmdbImageState();

@@ -2,6 +2,7 @@ import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 
 import '../core/models.dart';
+import '../core/tmdb.dart';
 import 'settings_page.dart';
 import 'theme.dart';
 import 'widgets.dart';
@@ -18,6 +19,7 @@ class _HomePageState extends State<HomePage> {
   final _searchCtl = TextEditingController();
   bool _searching = false;
   String _query = '';
+  bool _tmdbBannerHidden = false;
   double _scrollOffset = 0;
   String? _heroId;
 
@@ -87,6 +89,15 @@ class _HomePageState extends State<HomePage> {
       body: Stack(children: [
         Positioned.fill(child: body),
         Positioned(left: 0, right: 0, top: 0, child: _topBar(lib.status)),
+        if (lib.metadataUnavailable && lib.config.libraries.isNotEmpty && !_tmdbBannerHidden)
+          Positioned(
+            right: 16,
+            bottom: 16,
+            child: _TmdbBanner(
+              rejected: lib.tmdbKeyRejected,
+              onClose: () => setState(() => _tmdbBannerHidden = true),
+            ),
+          ),
         if (lib.status.isNotEmpty)
           Positioned(
             left: 16,
@@ -191,7 +202,7 @@ class _Hero extends StatelessWidget {
     return SizedBox(
       height: (size.height * 0.72).clamp(420.0, 820.0),
       child: Stack(fit: StackFit.expand, children: [
-        TmdbImage(meta?.backdropPath, size: 'w1280', alignment: Alignment.topCenter),
+        TmdbImage(meta?.backdropPath, size: Tmdb.backdropSize, alignment: Alignment.topCenter),
         const DecoratedBox(
           decoration: BoxDecoration(
             gradient: LinearGradient(
@@ -378,4 +389,61 @@ Future<void> pickLibraryFolder(BuildContext context) async {
   final lib = LibraryScope.read(context);
   final dir = await getDirectoryPath(confirmButtonText: 'Add library');
   if (dir != null) await lib.addLibrary(dir);
+}
+
+/// Reminder that posters and details are off until a working TMDB key is added.
+class _TmdbBanner extends StatelessWidget {
+  final bool rejected;
+  final VoidCallback onClose;
+  const _TmdbBanner({required this.rejected, required this.onClose});
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: YF.surfaceHigh,
+      elevation: 6,
+      borderRadius: BorderRadius.circular(10),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 420),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 4, 12),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Padding(
+                padding: EdgeInsets.only(top: 2),
+                child: Icon(Icons.image_not_supported_outlined, size: 20, color: YF.accent),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      rejected ? 'TMDB key not working' : 'Posters and details are off',
+                      style: const TextStyle(fontWeight: FontWeight.w700),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      rejected
+                          ? 'TMDB rejected the key in use. Add a working key to get posters and details back.'
+                          : 'Add a free TMDB API key to see posters, summaries, cast and ratings.',
+                      style: const TextStyle(color: YF.textDim, height: 1.4),
+                    ),
+                    const SizedBox(height: 8),
+                    FilledButton(
+                      onPressed: () =>
+                          Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SettingsPage())),
+                      child: const Text('Add a key'),
+                    ),
+                  ],
+                ),
+              ),
+              IconButton(tooltip: 'Hide', icon: const Icon(Icons.close, size: 18), onPressed: onClose),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 }
