@@ -20,7 +20,7 @@ if [[ "${1:-}" == "--uninstall" ]]; then
 fi
 
 cd "$(dirname "$0")/.."
-flutter build linux --release
+scripts/flutter-build.sh
 
 rm -rf "$OPT"
 mkdir -p "$OPT" "$(dirname "$BIN")" "$(dirname "$DESKTOP")" "$(dirname "$ICON")"
