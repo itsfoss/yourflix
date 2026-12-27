@@ -123,6 +123,10 @@ Have an idea or found a bug? [Open an issue](https://github.com/itsfoss/yourflix
 
 YourFlix was developed with the help of AI coding tools. It's young software, so expect some rough edges. Bug reports are welcome.
 
+## Support YourFlix
+
+YourFlix is free and open source. If you enjoy it, you can support our work with a donation on [Ko-fi](https://ko-fi.com/itsfoss).
+
 ## Credits
 
 YourFlix is open source software developed by [It's FOSS](https://itsfoss.com/).

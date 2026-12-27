@@ -446,6 +446,7 @@ class AboutSection extends StatelessWidget {
   static const homepage = 'https://itsfoss.com/';
   static const issues = 'https://github.com/itsfoss/yourflix/issues';
   static const contact = 'https://itsfoss.com/contact-us/';
+  static const donate = 'https://ko-fi.com/itsfoss';
 
   static InlineSpan _link(String text, String url) => TmdbKeyGuide._w(TmdbKeyGuide._link(text, url));
 
@@ -466,7 +467,15 @@ class AboutSection extends StatelessWidget {
         _link('contact form', contact),
         const TextSpan(text: '.'),
       ]), style: body),
-      const SizedBox(height: 14),
+      const SizedBox(height: 6),
+      const Text('YourFlix is free. If you enjoy it, you can support our work with a donation.', style: body),
+      const SizedBox(height: 12),
+      OutlinedButton.icon(
+        onPressed: () => launchUrl(Uri.parse(donate)),
+        icon: const Icon(Icons.favorite_outline, size: 18),
+        label: const Text('Support It\'s FOSS on Ko-fi'),
+      ),
+      const SizedBox(height: 18),
       const Text(
         'This product uses the TMDB API but is not endorsed or certified by TMDB. '
         'IMDb data is provided by OMDb (omdbapi.com).',
