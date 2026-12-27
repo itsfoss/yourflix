@@ -1,0 +1,10 @@
+# YourFlix docs
+
+- [Naming your files](naming-files.md): how to name files and folders so titles are recognised
+- [Fixing a wrong match](fix-match.md): pick the right title when YourFlix gets it wrong
+- [TMDB API key](tmdb-key.md): the built-in key, and using your own
+- [Using IMDb instead of TMDB](imdb.md): set up a free OMDb key and switch sources
+- [Where things are stored](storage.md): settings, library data, cache and disk usage
+- [Building from source](building.md): build, package and release YourFlix
+
+[Back to the README](../README.md)

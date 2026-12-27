@@ -75,129 +75,37 @@ Each release also has a `SHA256SUMS` file if you want to verify your download.
 
 ## Building from source
 
-### Build dependencies
+See [Building from source](docs/building.md).
 
-On Ubuntu or Debian, install Flutter and the build dependencies:
+## FAQ
 
-```bash
-sudo snap install flutter --classic
-sudo apt install clang cmake ninja-build pkg-config build-essential libgtk-3-dev liblzma-dev libmpv-dev mpv dpkg-dev fakeroot
-```
+### How should I name my files?
 
-Then get the code:
+Use the title and year for movies, like `Sintel (2010).mkv`, and a `Show/Season 1/Show.S01E01.mkv` layout for TV shows. Release tags like `1080p` are ignored. [More on naming your files](docs/naming-files.md).
 
-```bash
-git clone https://github.com/itsfoss/yourflix.git
-cd yourflix
-```
+### A title shows the wrong movie or show. How do I fix it?
 
-The repository uses SHA-256 commit IDs, so you need git 2.29 or newer to clone it.
+Open the title and click Fix Match, then pick the right result. Your choice is kept when details are refreshed. [More on fixing a wrong match](docs/fix-match.md).
 
-### Build a .deb package or tarball
+### Do I need a TMDB API key?
 
-```bash
-scripts/build-deb.sh
-scripts/build-tarball.sh
-```
+No. Release builds include a built-in key, so posters and details work out of the box. You can add your own free key in Settings if you prefer. [More on TMDB keys](docs/tmdb-key.md).
 
-Both end up in `dist/`. The `.deb` takes its dependencies from the machine you build it on, so build it on the oldest release you want to support.
+### Can I use IMDb instead of TMDB?
 
-### Install for your user only
+Yes, with your own free key from OMDb, since IMDb doesn't give keys to individuals. IMDb data has no backdrops, cast photos or episode thumbnails. [How to set up IMDb](docs/imdb.md).
 
-This builds YourFlix and installs it in your home directory with an app menu entry. Run it again to update, or pass `--uninstall` to remove it.
+### Does YourFlix need an internet connection?
 
-```bash
-scripts/install-local.sh
-```
+Only to fetch details for new titles and to watch trailers. Details and images are cached on your computer, so your library works offline. [More on where things are stored](docs/storage.md).
 
-### Just run it
+### Where does YourFlix keep its data, and how much space does it use?
 
-```bash
-flutter run -d linux
-```
+Settings go in `~/.config/yourflix`, your library in `~/.local/share/yourflix` and images in `~/.cache/yourflix`. Settings -> Storage shows how much space each takes. [More on where things are stored](docs/storage.md).
 
-### Making a release
+### Where are the rest of the docs?
 
-Pushing a version tag like `v0.1.0` runs the [release workflow](.github/workflows/release.yml). It builds both packages on Ubuntu 24.04 and creates a draft release with them attached. The tag must match the version in `pubspec.yaml`, and the built-in TMDB key comes from the `TMDB_KEY` repository secret.
-
-## Naming your files
-
-YourFlix finds titles from file and folder names, so a little tidiness helps it pick the right movie or show.
-
-```
-Movies/
-  Sintel (2010).mkv
-  Big Buck Bunny (2008)/Big Buck Bunny (2008).mp4
-TV/
-  Pioneer One/
-    Season 1/
-      Pioneer.One.S01E01.mkv
-      Pioneer.One.S01E02.mkv
-```
-
-The year matters for movies with common names or remakes. Without it, YourFlix takes TMDB's top result, which isn't always the one you have. If a title still comes out wrong, open it and use Fix Match to pick the right one.
-
-Release tags like `1080p`, `x264` or `[group]` are ignored, so you don't have to rename everything.
-
-## Fixing a wrong match
-
-Sometimes YourFlix picks the wrong title. A file called `Spring.mkv` might show up as some other film called Spring, or a remake instead of the original. You can fix that in a few clicks:
-
-1. Open the title from your library.
-2. Click **Fix Match** below the title.
-3. YourFlix searches with the name it read from your file. If the right title isn't listed, edit the search and press `Enter`. Adding the year helps.
-4. Click the right result. The poster, summary and episode details update straight away.
-
-Your choice sticks. Refreshing details later looks the title up by its ID, not its name, so YourFlix won't go back to the wrong match. The same happens when you switch between TMDB and IMDb: titles are carried over by their IMDb ID.
-
-Fix Match searches the source you picked in Settings, TMDB or IMDb. If a title found no match at all, the details page says so and you can use Fix Match the same way.
-
-## TMDB API key
-
-Posters and details come from TMDB. Release builds include a YourFlix API key, so this works out of the box.
-
-You can use your own free key instead in Settings. That also keeps things working if the built-in key ever stops working:
-
-1. Create an account at [themoviedb.org](https://www.themoviedb.org/signup).
-2. Go to [Settings -> API](https://www.themoviedb.org/settings/api) and request a developer key.
-3. Paste either the API Key or the API Read Access Token into YourFlix Settings.
-
-Builds without a built-in key walk you through these steps on first run. Without any key, YourFlix still works but only shows file names.
-
-### Building with the built-in key
-
-The key isn't in this repository. The build scripts read it from the `YOURFLIX_TMDB_KEY` environment variable, or from a `.tmdb-key` file in the project root (git-ignored), and compile it in with `--dart-define=TMDB_KEY=...`.
-
-If you fork YourFlix, please register your own key for your builds.
-
-## Using IMDb instead of TMDB
-
-TMDB is the default source, and it gives you the most: backdrops, cast photos and episode thumbnails. If you prefer IMDb plots and IMDb ratings, you can switch to IMDb with your own key.
-
-IMDb doesn't hand out API keys to individuals, so YourFlix gets IMDb data through [OMDb](https://www.omdbapi.com/), an independent service with free keys. To set it up:
-
-1. Request a key on the [OMDb API key page](https://www.omdbapi.com/apikey.aspx). The free plan allows 1,000 requests a day.
-2. Open the activation link OMDb emails you.
-3. In YourFlix, go to Settings -> IMDb, paste the key and click **Test & Save**.
-4. In Settings -> Movie and TV details, pick **IMDb**.
-
-YourFlix then fetches your titles again from IMDb. A movie takes 1 request and a TV show 1 more per season, so most libraries fit in a day. If you hit the daily limit, YourFlix stops and keeps the details it has. Click Refresh all details the next day to finish.
-
-A few things to know before you switch:
-
-- IMDb data has posters, but no backdrops, cast photos or episode thumbnails. Episodes get titles only.
-- The IMDb option stays greyed out until you add a key. Without one, YourFlix always uses TMDB.
-- Removing your IMDb key switches YourFlix back to TMDB.
-
-## Where things are stored
-
-| What | Where |
-|---|---|
-| Settings and your own API keys | `~/.config/yourflix/config.json` (readable only by you) |
-| Library index and watch progress | `~/.local/share/yourflix/` |
-| Cached posters and images | `~/.cache/yourflix/images/` |
-
-Settings -> Storage shows how much space each of these takes. It's measured in the background when you open Settings, so it doesn't slow anything down. Your video files aren't counted.
+In the [docs folder](docs/README.md).
 
 ## Ideas for the future
 
@@ -205,7 +113,7 @@ These are ideas, not promises. Some may never happen.
 
 - A tab or some other way to browse movies by category
 - An option to add an OpenSubtitles API key and download subtitles automatically
-- A proper help page and FAQs
+- A help page inside the app
 - Import and export of your library data and watch progress
 - A maintenance check that removes unused thumbnail images and gets the disk space back
 
