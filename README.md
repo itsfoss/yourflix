@@ -45,7 +45,33 @@ TV shows list their episodes with thumbnails, summaries and what you've already 
 
 ## Installing
 
-There are no prebuilt packages yet. You can build a `.deb` package or install it for your user from source, as explained below.
+Download the latest version from the [Releases page](https://github.com/itsfoss/yourflix/releases).
+
+### Ubuntu, Debian and their derivatives
+
+Download the `.deb` file and install it:
+
+```bash
+sudo apt install ./yourflix_*_amd64.deb
+```
+
+It works on Ubuntu 24.04 and newer, Debian 13 and newer, and distributions based on them, like Linux Mint 22 and Pop!_OS 24.04. YourFlix then shows up in your app menu.
+
+### Other distributions
+
+Download the `.tar.xz` file. YourFlix uses your system's mpv library to play videos, so install mpv from your distribution's packages first. Then extract the archive and run the installer:
+
+```bash
+tar -xJf yourflix-*-linux-x64.tar.xz
+cd yourflix-*-linux-x64
+./install.sh
+```
+
+This installs YourFlix in your home directory with an app menu entry, no root needed. To update, run `install.sh` from a newer download. To remove it, run `./install.sh --uninstall`.
+
+Each release also has a `SHA256SUMS` file if you want to verify your download.
+
+## Building from source
 
 ### Build dependencies
 
@@ -63,18 +89,18 @@ git clone https://github.com/itsfoss/yourflix.git
 cd yourflix
 ```
 
-### Option 1: build a .deb package
+The repository uses SHA-256 commit IDs, so you need git 2.29 or newer to clone it.
+
+### Build a .deb package or tarball
 
 ```bash
 scripts/build-deb.sh
-sudo apt install ./dist/yourflix_*.deb
+scripts/build-tarball.sh
 ```
 
-The package installs to `/opt/yourflix` and adds YourFlix to your app menu. It uses your system's libmpv, so mpv and ffmpeg security fixes come from your distribution.
+Both end up in `dist/`. The `.deb` takes its dependencies from the machine you build it on, so build it on the oldest release you want to support.
 
-The package's dependencies are taken from the machine you build it on. A package built on a newer release may not install on an older one, so build it on the oldest release you want to support.
-
-### Option 2: install for your user only
+### Install for your user only
 
 This builds YourFlix and installs it in your home directory with an app menu entry. Run it again to update, or pass `--uninstall` to remove it.
 
@@ -82,11 +108,15 @@ This builds YourFlix and installs it in your home directory with an app menu ent
 scripts/install-local.sh
 ```
 
-### Option 3: just run it
+### Just run it
 
 ```bash
 flutter run -d linux
 ```
+
+### Making a release
+
+Pushing a version tag like `v0.1.0` runs the [release workflow](.github/workflows/release.yml). It builds both packages on Ubuntu 24.04 and creates a draft release with them attached. The tag must match the version in `pubspec.yaml`, and the built-in TMDB key comes from the `TMDB_KEY` repository secret.
 
 ## Naming your files
 
