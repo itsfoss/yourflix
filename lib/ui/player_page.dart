@@ -359,7 +359,7 @@ class _PlayerPageState extends State<PlayerPage> {
     final parts = [if (title != null && title.isNotEmpty) title, if (language != null && language.isNotEmpty) language];
     if (parts.isEmpty) return 'Track $id';
     // External subtitle tracks are titled with their full path.
-    return parts.map((s) => s.contains('/') ? p.basename(s) : s).join(' · ');
+    return parts.map((s) => s.contains(RegExp(r'[/\\]')) ? p.basename(s) : s).join(' · ');
   }
 
   Widget _subtitleMenu() {

@@ -1,0 +1,57 @@
+# Builds the Windows installer and zip and attaches them to the run. They are
+# for testing: nothing is added to a release.
+#
+# Uses the TMDB_KEY repository secret when it is available (not on pull requests
+# from forks).
+
+name: Windows build
+
+on:
+  push:
+    branches: [windows]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-2022
+    steps:
+      # A plain clone, because this is a SHA-256 repository.
+      - name: Check out
+        shell: bash
+        run: |
+          git init --object-format=sha256 .
+          git config core.autocrlf false
+          git fetch --depth 1 "https://github.com/$GITHUB_REPOSITORY.git" "$GITHUB_REF"
+          git checkout -q FETCH_HEAD
+          git log -1 --format='%H %s'
+
+      - name: Install Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: 3.47.9
+          cache: true
+
+      - name: Install Inno Setup
+        run: choco upgrade innosetup -y --no-progress
+
+      - name: Analyze and test
+        run: |
+          flutter pub get
+          flutter analyze
+          flutter test
+
+      - name: Build the installer and zip
+        env:
+          YOURFLIX_TMDB_KEY: ${{ secrets.TMDB_KEY }}
+        run: scripts/build-windows.ps1
+
+      - name: Keep the files with this run
+        uses: actions/upload-artifact@v4
+        with:
+          name: yourflix-windows
+          path: dist/*

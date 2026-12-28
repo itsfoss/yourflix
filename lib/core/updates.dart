@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
+import 'package:path/path.dart' as p;
 
 /// How this copy of YourFlix was installed, which decides how it gets updated.
 enum InstallKind {
@@ -15,7 +16,10 @@ enum InstallKind {
   /// The tarball's install.sh or install-local.sh, in the home folder.
   home,
 
-  /// Anything else, such as `flutter run`.
+  /// The Windows installer's copy.
+  windowsSetup,
+
+  /// Anything else, such as the Windows zip or `flutter run`.
   other,
 }
 
@@ -34,6 +38,11 @@ class Updates {
 
   static InstallKind get installKind {
     final exe = Platform.resolvedExecutable;
+    if (Platform.isWindows) {
+      // Inno Setup leaves its uninstaller next to the app.
+      final uninstaller = File(p.join(p.dirname(exe), 'unins000.exe'));
+      return uninstaller.existsSync() ? InstallKind.windowsSetup : InstallKind.other;
+    }
     if (exe.startsWith('/opt/yourflix/')) {
       return File(aptSourceFile).existsSync() ? InstallKind.apt : InstallKind.deb;
     }

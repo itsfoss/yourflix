@@ -96,7 +96,8 @@ class AppConfig {
     // Write to a temp file and rename, so a crash never leaves a half-written config.
     final tmp = File('${file.path}.tmp');
     await tmp.writeAsString(json, flush: true);
-    await Process.run('chmod', ['600', tmp.path]);
+    // Windows has no chmod; the AppData folder is already private to the user.
+    if (!Platform.isWindows) await Process.run('chmod', ['600', tmp.path]);
     await tmp.rename(file.path);
   }
 }

@@ -43,6 +43,18 @@ scripts/install-local.sh
 flutter run -d linux
 ```
 
+## Windows
+
+Windows support is new and not part of releases yet. Flutter can't cross-compile it, so build on Windows. You need Flutter, Visual Studio 2022 with the "Desktop development with C++" workload, and [Inno Setup](https://jrsoftware.org/isdl.php) 6.3 or newer. Then run in PowerShell:
+
+```powershell
+scripts\build-windows.ps1
+```
+
+It puts an installer and a portable zip in `dist\`. The installer is for the current user only and isn't signed, so Windows SmartScreen warns about it: click **More info**, then **Run anyway**. The video libraries are included, so there's no need to install mpv.
+
+Without a Windows machine, run the [Windows build workflow](../.github/workflows/windows.yml): push to a branch named `windows`, open a pull request, or use **Run workflow** on the Actions tab. The files are attached to the run.
+
 ## Making a release
 
 Pushing a version tag like `v0.1.0` runs the [release workflow](../.github/workflows/release.yml). It builds both packages on Ubuntu 24.04 and creates a draft release with them attached. The tag must match the version in `pubspec.yaml`, and the built-in TMDB key comes from the `TMDB_KEY` repository secret.
