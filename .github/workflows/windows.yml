@@ -1,5 +1,5 @@
-# Builds the Windows installer and zip and attaches them to the run. They are
-# for testing: nothing is added to a release.
+# Builds the Windows installer and zip and attaches them to the run, for testing
+# changes. The files in releases come from release.yml, which has the same steps.
 #
 # Uses the TMDB_KEY repository secret when it is available (not on pull requests
 # from forks).

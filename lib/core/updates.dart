@@ -16,6 +16,9 @@ enum InstallKind {
   /// The tarball's install.sh or install-local.sh, in the home folder.
   home,
 
+  /// The AppImage, which is a single file to replace.
+  appImage,
+
   /// The Windows installer's copy.
   windowsSetup,
 
@@ -45,6 +48,12 @@ class Updates {
     }
     if (exe.startsWith('/opt/yourflix/')) {
       return File(aptSourceFile).existsSync() ? InstallKind.apt : InstallKind.deb;
+    }
+    // The AppImage runtime sets both. Another AppImage that starts YourFlix passes
+    // them on too, so check that this copy runs from inside it.
+    final appDir = Platform.environment['APPDIR'];
+    if (Platform.environment.containsKey('APPIMAGE') && appDir != null && p.isWithin(appDir, exe)) {
+      return InstallKind.appImage;
     }
     final home = Platform.environment['HOME'];
     if (home != null && exe.startsWith('$home/.local/opt/yourflix/')) return InstallKind.home;

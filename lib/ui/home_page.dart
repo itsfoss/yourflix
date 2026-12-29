@@ -475,6 +475,7 @@ class _UpdateBanner extends StatelessWidget {
         InstallKind.apt => 'Install it from Software Updater, or run sudo apt upgrade.',
         InstallKind.deb => 'Download the new .deb file from the release page and install it.',
         InstallKind.home => 'Download the new .tar.xz file from the release page and run install.sh again.',
+        InstallKind.appImage => 'Download the new AppImage from the release page and use it instead of this one.',
         InstallKind.windowsSetup => 'Download the new installer from the release page and run it.',
         InstallKind.other => 'Get it from the release page.',
       };

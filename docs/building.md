@@ -29,6 +29,22 @@ scripts/build-tarball.sh
 
 Both end up in `dist/`. The `.deb` takes its dependencies from the machine you build it on, so build it on the oldest release you want to support.
 
+## Build an AppImage
+
+This needs a few more tools, and the AppImage runtime:
+
+```bash
+sudo apt install patchelf squashfs-tools binutils
+curl -fL --create-dirs -o build/appimage/runtime-x86_64 https://github.com/AppImage/type2-runtime/releases/download/20251108/runtime-x86_64
+scripts/build-appimage.sh
+```
+
+The AppImage ends up in `dist/`. It includes mpv and the libraries mpv needs, taken from your system, with their licences in its `licenses` folder. Like the `.deb`, it only runs on systems as new as the one you build it on.
+
+## The patched video plugin
+
+YourFlix uses its own copy of `media_kit_video` with a fix for flickering subtitles. See [third_party](../third_party/README.md).
+
 ## Install for your user only
 
 This builds YourFlix and installs it in your home directory with an app menu entry. Run it again to update, or pass `--uninstall` to remove it.
@@ -45,7 +61,7 @@ flutter run -d linux
 
 ## Windows
 
-Windows support is new and not part of releases yet. Flutter can't cross-compile it, so build on Windows. You need Flutter, Visual Studio 2022 with the "Desktop development with C++" workload, and [Inno Setup](https://jrsoftware.org/isdl.php) 6.3 or newer. Then run in PowerShell:
+Windows support is experimental. Flutter can't cross-compile it, so build on Windows. You need Flutter, Visual Studio 2022 with the "Desktop development with C++" workload, and [Inno Setup](https://jrsoftware.org/isdl.php) 6.3 or newer. Then run in PowerShell:
 
 ```powershell
 scripts\build-windows.ps1
@@ -57,7 +73,7 @@ Without a Windows machine, run the [Windows build workflow](../.github/workflows
 
 ## Making a release
 
-Pushing a version tag like `v0.1.0` runs the [release workflow](../.github/workflows/release.yml). It builds both packages on Ubuntu 24.04 and creates a draft release with them attached. The tag must match the version in `pubspec.yaml`, and the built-in TMDB key comes from the `TMDB_KEY` repository secret.
+Pushing a version tag like `v0.1.0` runs the [release workflow](../.github/workflows/release.yml). It builds the `.deb`, tarball and AppImage on Ubuntu 24.04 and the installer and zip on Windows, then creates a draft release with all of them attached. If you add release notes as `docs/releases/X.Y.Z.md` before tagging, they go at the top of the draft. The tag must match the version in `pubspec.yaml`, and the built-in TMDB key comes from the `TMDB_KEY` repository secret.
 
 Publishing the draft runs the [APT repository workflow](../.github/workflows/apt-repo.yml). It rebuilds the repository at `https://itsfoss.github.io/yourflix/` from the `.deb` files of the 3 latest releases, signs it and publishes it on GitHub Pages. Users get the new version with their next system update.
 
