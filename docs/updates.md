@@ -12,9 +12,17 @@ sudo apt install ./yourflix_*_amd64.deb
 
 Your library and settings are kept. An APT repository is in the works, so that later versions arrive through Software Updater along with your other updates.
 
-## The tarball (other distributions)
+## The AppImage
+
+YourFlix tells you when a new version is out, with a link to the release page. Download the new AppImage, make it executable and use it instead of the old one. Your library and settings are kept.
+
+## The tarball
 
 YourFlix tells you when a new version is out, with a link to the release page. Download the new `.tar.xz` file, extract it and run `install.sh` again. Your library and settings are kept.
+
+## Windows (experimental)
+
+YourFlix tells you when a new version is out, with a link to the release page. Download the new installer and run it over the old version. If you use the portable zip, extract the new one and delete the old folder. Your library and settings are kept.
 
 ## Update notices
 

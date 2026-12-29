@@ -12,7 +12,7 @@ That makes sense if you stream to your TV and phone from a homelab. Not everyone
 
 YourFlix is a regular desktop app. Point it at your folders and it shows your collection with posters, cast and ratings, and plays videos right inside the app. There's no server, no account, and nothing running in the background once you close it.
 
-> YourFlix is in early development and runs on Linux only for now.
+> YourFlix is in early development. It's made for Linux first, and there's an experimental Windows build.
 
 ## Features
 
@@ -60,9 +60,20 @@ sudo apt install ./yourflix_*_amd64.deb
 
 It works on Ubuntu 24.04 and newer, Debian 13 and newer, and distributions based on them, like Linux Mint 22 and Pop!_OS 24.04. YourFlix then shows up in your app menu, and it tells you when a new version is out.
 
-### Other distributions
+### AppImage, for any recent distribution
 
-Download the `.tar.xz` file. YourFlix uses your system's mpv library to play videos, so install mpv from your distribution's packages first. Then extract the archive and run the installer:
+The AppImage is a single file with everything needed to play videos, so there's nothing else to install. Download it, make it executable and run it:
+
+```bash
+chmod +x YourFlix-*-x86_64.AppImage
+./YourFlix-*-x86_64.AppImage
+```
+
+It needs glibc 2.38 or newer, which means Ubuntu 24.04, Debian 13, Fedora 39 or anything more recent. If it complains about FUSE, add `--appimage-extract-and-run` to the command. To update, download the new file and delete the old one.
+
+### Tarball, with your system's mpv
+
+Download the `.tar.xz` file. This version of YourFlix uses your system's mpv library to play videos, so install mpv from your distribution's packages first. Then extract the archive and run the installer:
 
 ```bash
 tar -xJf yourflix-*-linux-x64.tar.xz
@@ -71,6 +82,12 @@ cd yourflix-*-linux-x64
 ```
 
 This installs YourFlix in your home directory with an app menu entry, no root needed. YourFlix tells you when a new version is out. To update, run `install.sh` from the newer download. To remove it, run `./install.sh --uninstall`.
+
+### Windows (experimental)
+
+Download the `-windows-x64-setup.exe` installer, or the `.zip` for a portable copy. You don't need to install mpv.
+
+The Windows build is new, so expect bugs. The installer isn't signed, so Windows SmartScreen warns you about it: click **More info**, then **Run anyway**. If something doesn't work, please [open an issue](https://github.com/itsfoss/yourflix/issues).
 
 Each release also has a `SHA256SUMS` file if you want to verify your download.
 
@@ -106,7 +123,7 @@ YourFlix checks for new versions once a day and tells you when one is out, with 
 
 ### Where does YourFlix keep its data, and how much space does it use?
 
-Settings go in `~/.config/yourflix`, your library in `~/.local/share/yourflix` and images in `~/.cache/yourflix`. Settings -> Storage shows how much space each takes. [More on where things are stored](docs/storage.md).
+Settings go in `~/.config/yourflix`, your library in `~/.local/share/yourflix` and images in `~/.cache/yourflix`. Windows uses different folders. Settings -> Storage shows how much space each takes. [More on where things are stored](docs/storage.md).
 
 ### Where are the rest of the docs?
 
