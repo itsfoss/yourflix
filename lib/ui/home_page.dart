@@ -2,9 +2,11 @@ import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../core/library.dart';
 import '../core/models.dart';
 import '../core/tmdb.dart';
 import '../core/updates.dart';
+import 'genres_page.dart';
 import 'settings_page.dart';
 import 'theme.dart';
 import 'widgets.dart';
@@ -133,13 +135,7 @@ class _HomePageState extends State<HomePage> {
   /// One row per popular genre, once the library is big enough for it to be useful.
   List<Widget> _genreRows(List<LibraryItem> items) {
     if (items.length < 12) return [];
-    final byGenre = <String, List<LibraryItem>>{};
-    for (final i in items) {
-      for (final g in i.meta?.genres ?? const <String>[]) {
-        byGenre.putIfAbsent(g, () => []).add(i);
-      }
-    }
-    final genres = byGenre.entries.where((e) => e.value.length >= 5).toList()
+    final genres = groupByGenre(items).entries.where((e) => e.value.length >= 5).toList()
       ..sort((a, b) => b.value.length.compareTo(a.value.length));
     return [
       for (final g in genres.take(6))
@@ -192,6 +188,11 @@ class _HomePageState extends State<HomePage> {
               _query = '';
             }
           }),
+        ),
+        IconButton(
+          tooltip: 'Browse genres',
+          icon: const Icon(Icons.category_outlined),
+          onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const GenresPage())),
         ),
         IconButton(
           tooltip: 'Settings',

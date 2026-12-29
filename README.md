@@ -21,6 +21,7 @@ YourFlix is a regular desktop app. Point it at your folders and it shows your co
 - Posters, backdrops, summaries, cast, genres, ratings, trailers and episode thumbnails from [TMDB](https://www.themoviedb.org/)
 - Works out of the box with a built-in TMDB key, or use your own
 - Optional IMDb data (plots and IMDb ratings) with your own free key
+- Browse your movies and TV shows by genre
 - Fix Match when a title is detected wrongly
 - See how much disk space YourFlix's cache and data use, in Settings
 - Continue Watching, resume where you left off, and next-episode autoplay
@@ -115,7 +116,6 @@ In the [docs folder](docs/README.md).
 
 These are ideas, not promises. Some may never happen.
 
-- A tab or some other way to browse movies by category
 - An option to add an OpenSubtitles API key and download subtitles automatically
 - A help page inside the app
 - Import and export of your library data and watch progress

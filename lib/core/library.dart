@@ -27,6 +27,18 @@ class PlayTarget {
   bool get isResume => progress?.started ?? false;
 }
 
+/// Titles by genre, as named by TMDB or IMDb. A title is listed under each of its
+/// genres; a show counts as one title, however many episodes it has.
+Map<String, List<LibraryItem>> groupByGenre(Iterable<LibraryItem> items) {
+  final out = <String, List<LibraryItem>>{};
+  for (final i in items) {
+    for (final g in i.meta?.genres ?? const <String>[]) {
+      out.putIfAbsent(g, () => []).add(i);
+    }
+  }
+  return out;
+}
+
 /// App state: config, the scanned library, metadata matching and watch progress.
 class Library extends ChangeNotifier {
   AppConfig config = AppConfig();

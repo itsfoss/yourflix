@@ -3,14 +3,15 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/rendering.dart';
-import 'package:flutter/widgets.dart';
+import 'package:flutter/material.dart';
 import 'package:path/path.dart' as p;
 
 import '../core/library.dart';
+import '../ui/genres_page.dart';
 import '../ui/widgets.dart';
 
-/// Debug-only smoke test: with YOURFLIX_SMOKE_DIR set, walks home → details → player
-/// and saves a PNG of each screen there, then exits. Lets UI changes be checked without a person
+/// Debug-only smoke test: with YOURFLIX_SMOKE_DIR set, walks home → genres → details →
+/// player and saves a PNG of each screen there, then exits. Lets UI changes be checked without a person
 /// clicking through the app.
 class SmokeRunner {
   static final boundaryKey = GlobalKey();
@@ -30,17 +31,22 @@ class SmokeRunner {
     await _shot(out, '1-home');
     note('items: ${lib.items.map((i) => '${i.title} (${i.meta?.tmdbId})').join(', ')}');
 
+    navigatorKey.currentState!.push(MaterialPageRoute(builder: (_) => const GenresPage()));
+    await Future.delayed(const Duration(seconds: 2));
+    await _shot(out, '2-genres');
+    navigatorKey.currentState!.pop();
+
     final item = lib.items.firstOrNull;
     if (item != null) {
       openDetails(navigatorKey.currentContext!, item);
       await Future.delayed(const Duration(seconds: 3));
-      await _shot(out, '2-details');
+      await _shot(out, '3-details');
 
       final target = lib.playTarget(item);
       if (target != null) {
         openPlayer(navigatorKey.currentContext!, target);
         await Future.delayed(const Duration(seconds: 8));
-        await _shot(out, '3-player');
+        await _shot(out, '4-player');
         navigatorKey.currentState!.pop();
         await Future.delayed(const Duration(seconds: 1));
         note('progress: ${lib.progress[target.path]?.toJson()}');
