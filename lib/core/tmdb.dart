@@ -25,7 +25,55 @@ class Tmdb implements MetadataSource {
   final String language;
   final http.Client _client = http.Client();
 
-  Tmdb(String key, {this.language = 'en-US'}) : key = key.trim();
+  Tmdb(String key, {this.language = defaultLanguage}) : key = key.trim();
+
+  /// "fr" and "FR" for "fr-FR".
+  String get _lang => language.split('-').first;
+  String get _region => language.contains('-') ? language.split('-').last : '';
+  bool get _isEnglish => _lang == 'en';
+
+  /// Extra parameters for a details request: every translation, to fill gaps from the
+  /// English one without a second request, and trailers in English too.
+  Map<String, String> _detailParams(String append) => {
+        'append_to_response': _isEnglish ? append : '$append,translations',
+        if (!_isEnglish) 'include_video_language': '$_lang,en',
+      };
+
+  /// TMDB gives a title its original name when it has no translated one. True if that
+  /// name is in neither the chosen language nor English.
+  bool _isForeign(Map j, String title, String originalTitle) {
+    // TMDB lists Cantonese separately, as "cn".
+    final original = j['original_language'] == 'cn' ? 'zh' : j['original_language'];
+    return title == originalTitle && original != _lang && original != 'en';
+  }
+
+  /// One field of a translation, or empty if there is none.
+  static String _translated(Map j, String field, String lang, String region) {
+    for (final t in (j['translations']?['translations'] as List?) ?? const []) {
+      if (t['iso_639_1'] == lang && t['iso_3166_1'] == region) return t['data']?[field] ?? '';
+    }
+    return '';
+  }
+
+  /// The title in the chosen language, else in English, else the original one.
+  /// [field] is "title" for movies and "name" for shows.
+  String _title(Map j, String field) {
+    final title = j[field] as String? ?? '';
+    if (_isEnglish || !_isForeign(j, title, j['original_$field'] ?? '')) return title;
+    // The same as the original on purpose, like "Roma".
+    if (_translated(j, field, _lang, _region).isNotEmpty) return title;
+    final english = _translated(j, field, 'en', 'US');
+    return english.isEmpty ? title : english;
+  }
+
+  /// A text field such as the overview, in English if the chosen language has none.
+  String _text(Map j, String field) {
+    final text = j[field] as String? ?? '';
+    return text.isEmpty && !_isEnglish ? _translated(j, field, 'en', 'US') : text;
+  }
+
+  static List<String> _genres(Map j) =>
+      ((j['genres'] as List?) ?? []).map((g) => g['name'] as String? ?? '').where((g) => g.isNotEmpty).toList();
 
   /// v4 tokens are JWTs; v3 keys are 32 hex characters.
   bool get _isToken => key.startsWith('eyJ');
@@ -78,13 +126,43 @@ class Tmdb implements MetadataSource {
 
   @override
   Future<List<SearchResult>> search(String query, MediaKind kind, {int? year}) async {
+    final hits = await _searchJson(query, kind, year: year);
+    final (title, original) = kind == MediaKind.movie ? ('title', 'original_title') : ('name', 'original_name');
+    bool incomplete(Map r) =>
+        (r['overview'] ?? '').isEmpty || _isForeign(r, r[title] ?? '', r[original] ?? '');
+    // Search results don't come with translations, so fill gaps from the same search in English.
+    if (!_isEnglish && hits.any(incomplete)) {
+      try {
+        final english = {
+          for (final r in await _searchJson(query, kind, year: year, language: defaultLanguage)) r['id']: r,
+        };
+        for (final r in hits.where(incomplete)) {
+          final e = english[r['id']];
+          if (e == null) continue;
+          if ((r['overview'] ?? '').isEmpty) r['overview'] = e['overview'];
+          if (_isForeign(r, r[title] ?? '', r[original] ?? '')) r[title] = e[title];
+        }
+      } on MetadataException catch (e) {
+        debugPrint('English search failed: ${e.message}');
+      }
+    }
+    return _results(hits, kind);
+  }
+
+  Future<List<Map<String, dynamic>>> _searchJson(String query, MediaKind kind, {int? year, String? language}) async {
     final isMovie = kind == MediaKind.movie;
     final json = await _get(isMovie ? '/search/movie' : '/search/tv', {
+      'language': ?language,
       'query': query,
       'include_adult': 'false',
       if (year != null) (isMovie ? 'year' : 'first_air_date_year'): '$year',
     });
-    return (json['results'] as List).map((r) {
+    return (json['results'] as List).cast<Map<String, dynamic>>();
+  }
+
+  static List<SearchResult> _results(List<Map<String, dynamic>> hits, MediaKind kind) {
+    final isMovie = kind == MediaKind.movie;
+    return hits.map((r) {
       return SearchResult(
         MetaSource.tmdb,
         '${r['id']}',
@@ -99,9 +177,9 @@ class Tmdb implements MetadataSource {
 
   /// Best guess for a parsed title. Retries without the year if nothing matches.
   Future<SearchResult?> bestMatch(String title, MediaKind kind, {int? year}) async {
-    var results = await search(title, kind, year: year);
-    if (results.isEmpty && year != null) results = await search(title, kind);
-    return results.isEmpty ? null : results.first;
+    var hits = await _searchJson(title, kind, year: year);
+    if (hits.isEmpty && year != null) hits = await _searchJson(title, kind);
+    return hits.isEmpty ? null : _results([hits.first], kind).first;
   }
 
   @override
@@ -144,7 +222,7 @@ class Tmdb implements MetadataSource {
   }
 
   Future<Metadata> movie(int id) async {
-    final j = await _get('/movie/$id', {'append_to_response': 'credits,release_dates,videos'});
+    final j = await _get('/movie/$id', _detailParams('credits,release_dates,videos'));
     final crew = (j['credits']?['crew'] as List?) ?? [];
     final director = crew.cast<Map>().where((c) => c['job'] == 'Director').map((c) => c['name'] as String).firstOrNull;
     String? cert;
@@ -155,16 +233,17 @@ class Tmdb implements MetadataSource {
     }
     return Metadata(
       tmdbId: id,
-      title: j['title'] ?? '',
-      overview: j['overview'] ?? '',
-      tagline: j['tagline'] ?? '',
+      language: language,
+      title: _title(j, 'title'),
+      overview: _text(j, 'overview'),
+      tagline: _text(j, 'tagline'),
       posterPath: j['poster_path'],
       backdropPath: j['backdrop_path'],
       rating: (j['vote_average'] as num?)?.toDouble() ?? 0,
       voteCount: j['vote_count'] ?? 0,
       releaseDate: j['release_date'],
       runtime: j['runtime'],
-      genres: ((j['genres'] as List?) ?? []).map((g) => g['name'] as String).toList(),
+      genres: _genres(j),
       certification: (cert?.isEmpty ?? true) ? null : cert,
       cast: _cast(j['credits']?['cast']),
       director: director,
@@ -174,7 +253,7 @@ class Tmdb implements MetadataSource {
   }
 
   Future<Metadata> show(int id) async {
-    final j = await _get('/tv/$id', {'append_to_response': 'aggregate_credits,content_ratings,videos,external_ids'});
+    final j = await _get('/tv/$id', _detailParams('aggregate_credits,content_ratings,videos,external_ids'));
     String? cert;
     for (final r in (j['content_ratings']?['results'] as List? ?? [])) {
       if (r['iso_3166_1'] == 'US') cert = r['rating'];
@@ -186,16 +265,17 @@ class Tmdb implements MetadataSource {
     final runtimes = (j['episode_run_time'] as List?)?.cast<int>() ?? [];
     return Metadata(
       tmdbId: id,
-      title: j['name'] ?? '',
-      overview: j['overview'] ?? '',
-      tagline: j['tagline'] ?? '',
+      language: language,
+      title: _title(j, 'name'),
+      overview: _text(j, 'overview'),
+      tagline: _text(j, 'tagline'),
       posterPath: j['poster_path'],
       backdropPath: j['backdrop_path'],
       rating: (j['vote_average'] as num?)?.toDouble() ?? 0,
       voteCount: j['vote_count'] ?? 0,
       releaseDate: j['first_air_date'],
       runtime: runtimes.isEmpty ? null : runtimes.first,
-      genres: ((j['genres'] as List?) ?? []).map((g) => g['name'] as String).toList(),
+      genres: _genres(j),
       certification: (cert?.isEmpty ?? true) ? null : cert,
       cast: _cast(castJson),
       director: ((j['created_by'] as List?) ?? []).map((c) => c['name'] as String).join(', '),
@@ -206,17 +286,42 @@ class Tmdb implements MetadataSource {
   }
 
   Future<Map<String, EpisodeMeta>> season(int showId, int season) async {
-    final j = await _get('/tv/$showId/season/$season');
+    final episodes = await _seasonJson(showId, season);
+    var english = const <dynamic, Map>{};
+    if (!_isEnglish && episodes.any((e) => _isPlaceholder(e) || (e['overview'] ?? '').isEmpty)) {
+      try {
+        english = {
+          for (final e in await _seasonJson(showId, season, language: defaultLanguage)) e['episode_number']: e,
+        };
+      } on MetadataException catch (e) {
+        if (e.offline || e.rejected) rethrow;
+      }
+    }
     final out = <String, EpisodeMeta>{};
-    for (final e in (j['episodes'] as List? ?? [])) {
+    for (final e in episodes) {
+      final en = english[e['episode_number']];
+      final overview = e['overview'] as String? ?? '';
       out['$season:${e['episode_number']}'] = EpisodeMeta(
-        name: e['name'] ?? '',
-        overview: e['overview'] ?? '',
+        name: (en != null && _isPlaceholder(e) && !_isPlaceholder(en) ? en['name'] : e['name']) ?? '',
+        overview: overview.isEmpty ? (en?['overview'] as String? ?? '') : overview,
         stillPath: e['still_path'],
         runtime: e['runtime'],
       );
     }
     return out;
+  }
+
+  Future<List<Map>> _seasonJson(int showId, int season, {String? language}) async {
+    final j = await _get('/tv/$showId/season/$season', {'language': ?language});
+    return ((j['episodes'] as List?) ?? const []).cast<Map>();
+  }
+
+  /// TMDB names an untranslated episode "Épisode 3", "Folge 3", "第3話" and so on.
+  static bool _isPlaceholder(Map e) {
+    final name = (e['name'] as String? ?? '').trim();
+    final n = e['episode_number'];
+    return name.isEmpty ||
+        RegExp('^(?:(?:[ée]pisode|episodio|folge) $n|第 ?$n ?[話话集])\$', caseSensitive: false).hasMatch(name);
   }
 
   List<CastMember> _cast(dynamic list) => ((list as List?) ?? [])
@@ -227,7 +332,8 @@ class Tmdb implements MetadataSource {
   String? _trailer(dynamic videos) {
     final list = ((videos?['results'] as List?) ?? []).cast<Map>();
     final yt = list.where((v) => v['site'] == 'YouTube');
-    final t = yt.where((v) => v['type'] == 'Trailer').firstOrNull ?? yt.firstOrNull;
+    final trailers = yt.where((v) => v['type'] == 'Trailer');
+    final t = trailers.where((v) => v['iso_639_1'] == _lang).firstOrNull ?? trailers.firstOrNull ?? yt.firstOrNull;
     return t?['key'] as String?;
   }
 }

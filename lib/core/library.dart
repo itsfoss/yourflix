@@ -165,6 +165,17 @@ class Library extends ChangeNotifier {
     unawaited(refreshMetadata());
   }
 
+  /// Change the language of details from TMDB. Titles already in the library are
+  /// fetched again in the new one, by id, so Fix Match choices are kept.
+  Future<void> setLanguage(String language) async {
+    if (config.language == language) return;
+    config.language = language;
+    await config.save();
+    notifyListeners();
+    // If details are being fetched right now, that run notices the change by itself.
+    unawaited(matchAll());
+  }
+
   Future<void> addLibrary(String dir) async {
     if (config.libraries.contains(dir)) return;
     config.libraries.add(dir);
@@ -247,56 +258,76 @@ class Library extends ChangeNotifier {
 
   bool _matching = false;
 
-  /// Fetch details for anything that doesn't have them yet, from the current source.
+  /// Fetch details for anything that doesn't have them yet, from the current source,
+  /// and again for titles whose details are in another language than the chosen one.
+  /// That also finishes a language change that was cut short.
   Future<void> matchAll() async {
-    final api = source;
-    if (api == null || _matching) return;
+    if (_matching) return;
     _matching = true;
     try {
-      final todo = items.where((i) => i.meta == null && !i.matchAttempted).toList();
-      for (var n = 0; n < todo.length; n++) {
-        final item = todo[n];
-        _setStatus('Fetching details ${n + 1}/${todo.length}: ${item.parsedTitle}');
-        try {
-          final meta =
-              await api.matchByName(item.parsedTitle, item.kind, year: item.parsedYear, seasons: item.seasons);
-          if (meta != null) item.meta = meta;
-          item.matchAttempted = true;
-        } on MetadataException catch (e) {
-          // A bad key, no connection or a used-up limit fails every request: stop instead
-          // of trying each title. Items not reached are picked up on the next run.
-          if (_stopOn(e, api.source)) {
-            await _saveLibrary();
-            return;
-          }
-          _setStatus(e.message);
-        } catch (e) {
-          debugPrint('Match failed for ${item.parsedTitle}: $e');
+      String language;
+      do {
+        language = config.language;
+        final api = source;
+        if (api == null || !await _matchNew(api)) return;
+        if (api.source == MetaSource.tmdb) {
+          final outdated = items.where((i) => i.meta?.source == MetaSource.tmdb && i.meta!.language != language);
+          if (!await _refetch(api, outdated.toList())) return;
         }
-        if (item.meta != null) _prefetchImages(item.meta!);
-        if (n % 5 == 4) await _saveLibrary();
-        notifyListeners();
-      }
-      // Shows already matched may have new seasons on disk.
-      for (final show in items.where((i) => i.isShow && i.meta?.source == api.source)) {
-        final missing = show.seasons.where((s) => !show.meta!.episodes.keys.any((k) => k.startsWith('$s:')));
-        if (missing.isEmpty) continue;
-        try {
-          show.meta = show.meta!.withEpisodes({...show.meta!.episodes, ...await api.seasons(show.meta!, missing)});
-        } on MetadataException catch (e) {
-          if (_stopOn(e, api.source)) break;
-        }
-      }
-      _setStatus('');
-      await _saveLibrary();
-      // Libraries matched before images were pre-downloaded, or interrupted downloads.
-      // Files already on disk are skipped, so this is cheap.
-      for (final i in items) {
-        if (i.meta != null) _prefetchImages(i.meta!);
-      }
+      } while (language != config.language);
     } finally {
       _matching = false;
     }
+  }
+
+  /// The language was changed after [api] was created.
+  bool _languageChanged(MetadataSource api) => api is Tmdb && api.language != config.language;
+
+  /// Returns false if an error makes further requests pointless.
+  Future<bool> _matchNew(MetadataSource api) async {
+    final todo = items.where((i) => i.meta == null && !i.matchAttempted).toList();
+    for (var n = 0; n < todo.length; n++) {
+      if (_languageChanged(api)) return true;
+      final item = todo[n];
+      _setStatus('Fetching details ${n + 1}/${todo.length}: ${item.parsedTitle}');
+      try {
+        final meta =
+            await api.matchByName(item.parsedTitle, item.kind, year: item.parsedYear, seasons: item.seasons);
+        if (meta != null) item.meta = meta;
+        item.matchAttempted = true;
+      } on MetadataException catch (e) {
+        // A bad key, no connection or a used-up limit fails every request: stop instead
+        // of trying each title. Items not reached are picked up on the next run.
+        if (_stopOn(e, api.source)) {
+          await _saveLibrary();
+          return false;
+        }
+        _setStatus(e.message);
+      } catch (e) {
+        debugPrint('Match failed for ${item.parsedTitle}: $e');
+      }
+      if (item.meta != null) _prefetchImages(item.meta!);
+      if (n % 5 == 4) await _saveLibrary();
+      notifyListeners();
+    }
+    // Shows already matched may have new seasons on disk.
+    for (final show in items.where((i) => i.isShow && i.meta?.source == api.source)) {
+      final missing = show.seasons.where((s) => !show.meta!.episodes.keys.any((k) => k.startsWith('$s:')));
+      if (missing.isEmpty) continue;
+      try {
+        show.meta = show.meta!.withEpisodes({...show.meta!.episodes, ...await api.seasons(show.meta!, missing)});
+      } on MetadataException catch (e) {
+        if (_stopOn(e, api.source)) break;
+      }
+    }
+    _setStatus('');
+    await _saveLibrary();
+    // Libraries matched before images were pre-downloaded, or interrupted downloads.
+    // Files already on disk are skipped, so this is cheap.
+    for (final i in items) {
+      if (i.meta != null) _prefetchImages(i.meta!);
+    }
+    return true;
   }
 
   /// Handles errors that make every further request pointless. Returns true to stop.
@@ -357,37 +388,7 @@ class Library extends ChangeNotifier {
     if (api == null || _matching) return;
     _matching = true;
     try {
-      final todo = items.where((i) => i.meta != null).toList();
-      for (var n = 0; n < todo.length; n++) {
-        final item = todo[n];
-        final old = item.meta!;
-        final sameSource = old.source == api.source;
-        _setStatus('Refreshing details ${n + 1}/${todo.length}: ${item.title}');
-        try {
-          final id = sameSource
-              ? api.idOf(old)
-              : (old.imdbId == null ? null : await api.idForImdb(old.imdbId!, item.kind));
-          final fresh = id != null
-              ? await api.details(id, item.kind,
-                  seasons: item.seasons, keepEpisodes: sameSource ? old.episodes : const {})
-              : await api.matchByName(item.parsedTitle, item.kind, year: item.parsedYear, seasons: item.seasons);
-          if (fresh != null) {
-            item.meta = fresh;
-            _prefetchImages(fresh);
-          }
-        } on MetadataException catch (e) {
-          if (_stopOn(e, api.source)) {
-            await _saveLibrary();
-            return;
-          }
-          debugPrint('Refresh failed for ${item.title}: ${e.message}');
-        } catch (e) {
-          debugPrint('Refresh failed for ${item.title}: $e');
-        }
-        if (n % 5 == 4) await _saveLibrary();
-        notifyListeners();
-      }
-      await _saveLibrary();
+      if (!await _refetch(api, items.where((i) => i.meta != null).toList())) return;
     } finally {
       _matching = false;
     }
@@ -396,6 +397,45 @@ class Library extends ChangeNotifier {
       if (i.meta == null) i.matchAttempted = false;
     }
     await matchAll();
+  }
+
+  /// Fetch details again for titles that have them. Returns false if an error makes
+  /// further requests pointless.
+  Future<bool> _refetch(MetadataSource api, List<LibraryItem> todo) async {
+    if (todo.isEmpty) return true;
+    for (var n = 0; n < todo.length; n++) {
+      if (_languageChanged(api)) break;
+      final item = todo[n];
+      final old = item.meta!;
+      final sameSource = old.source == api.source;
+      _setStatus('Refreshing details ${n + 1}/${todo.length}: ${item.title}');
+      try {
+        final id = sameSource
+            ? api.idOf(old)
+            : (old.imdbId == null ? null : await api.idForImdb(old.imdbId!, item.kind));
+        final fresh = id != null
+            ? await api.details(id, item.kind,
+                seasons: item.seasons, keepEpisodes: sameSource ? old.episodes : const {})
+            : await api.matchByName(item.parsedTitle, item.kind, year: item.parsedYear, seasons: item.seasons);
+        if (fresh != null) {
+          item.meta = fresh;
+          _prefetchImages(fresh);
+        }
+      } on MetadataException catch (e) {
+        if (_stopOn(e, api.source)) {
+          await _saveLibrary();
+          return false;
+        }
+        debugPrint('Refresh failed for ${item.title}: ${e.message}');
+      } catch (e) {
+        debugPrint('Refresh failed for ${item.title}: $e');
+      }
+      if (n % 5 == 4) await _saveLibrary();
+      notifyListeners();
+    }
+    _setStatus('');
+    await _saveLibrary();
+    return true;
   }
 
   // ---------------------------------------------------------------- progress

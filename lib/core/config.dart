@@ -15,6 +15,8 @@ class AppConfig {
   /// The source the user picked. IMDb only takes effect with an OMDb key.
   MetaSource preferredSource;
   List<String> libraries;
+
+  /// Language for details from TMDB. The interface itself is in English.
   String language;
 
   /// Ask GitHub once a day whether a newer version is out.
@@ -32,7 +34,7 @@ class AppConfig {
     this.omdbKey = '',
     this.preferredSource = MetaSource.tmdb,
     List<String>? libraries,
-    this.language = 'en-US',
+    this.language = defaultLanguage,
     this.checkUpdates = true,
     this.lastUpdateCheck,
     this.latestVersion = '',
@@ -68,7 +70,7 @@ class AppConfig {
         omdbKey: json['omdbKey'] as String? ?? '',
         preferredSource: MetaSource.parse(json['preferredSource'] as String?),
         libraries: (json['libraries'] as List?)?.cast<String>() ?? [],
-        language: json['language'] as String? ?? 'en-US',
+        language: json['language'] as String? ?? defaultLanguage,
         checkUpdates: json['checkUpdates'] as bool? ?? true,
         lastUpdateCheck: DateTime.tryParse(json['lastUpdateCheck'] as String? ?? ''),
         latestVersion: json['latestVersion'] as String? ?? '',
