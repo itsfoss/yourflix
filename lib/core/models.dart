@@ -1,5 +1,19 @@
 enum MediaKind { movie, show }
 
+const defaultLanguage = 'en-US';
+
+/// Languages offered for movie and TV details, by TMDB code. English fills in whatever
+/// a title doesn't have in the chosen one.
+const metadataLanguages = {
+  defaultLanguage: 'English',
+  'zh-CN': '简体中文 (Chinese, Simplified)',
+  'fr-FR': 'Français (French)',
+  'de-DE': 'Deutsch (German)',
+  'it-IT': 'Italiano (Italian)',
+  'ja-JP': '日本語 (Japanese)',
+  'es-ES': 'Español (Spanish)',
+};
+
 /// Where a title's details come from. TMDB is the default; IMDb data comes through
 /// OMDb, with the user's own key.
 enum MetaSource {
@@ -41,6 +55,9 @@ class EpisodeMeta {
 class Metadata {
   final MetaSource source;
 
+  /// The language these details were asked for in, like "fr-FR".
+  final String language;
+
   /// Set for details from TMDB. IMDb-sourced details only have [imdbId].
   final int? tmdbId;
   final String title;
@@ -65,6 +82,7 @@ class Metadata {
 
   const Metadata({
     this.source = MetaSource.tmdb,
+    this.language = defaultLanguage,
     this.tmdbId,
     required this.title,
     this.overview = '',
@@ -88,14 +106,14 @@ class Metadata {
   int? get year => (releaseDate != null && releaseDate!.length >= 4) ? int.tryParse(releaseDate!.substring(0, 4)) : null;
 
   Metadata withEpisodes(Map<String, EpisodeMeta> eps) => Metadata(
-        source: source, tmdbId: tmdbId, title: title, overview: overview, tagline: tagline, posterPath: posterPath,
+        source: source, language: language, tmdbId: tmdbId, title: title, overview: overview, tagline: tagline, posterPath: posterPath,
         backdropPath: backdropPath, rating: rating, voteCount: voteCount, releaseDate: releaseDate,
         runtime: runtime, genres: genres, certification: certification, cast: cast, director: director,
         imdbId: imdbId, trailerKey: trailerKey, seasonCount: seasonCount, episodes: eps,
       );
 
   Map<String, dynamic> toJson() => {
-        'source': source.name, 'tmdbId': tmdbId, 'title': title, 'overview': overview, 'tagline': tagline,
+        'source': source.name, 'language': language, 'tmdbId': tmdbId, 'title': title, 'overview': overview, 'tagline': tagline,
         'posterPath': posterPath, 'backdropPath': backdropPath, 'rating': rating, 'voteCount': voteCount,
         'releaseDate': releaseDate, 'runtime': runtime, 'genres': genres, 'certification': certification,
         'cast': cast.map((c) => c.toJson()).toList(), 'director': director, 'imdbId': imdbId,
@@ -105,6 +123,7 @@ class Metadata {
 
   factory Metadata.fromJson(Map<String, dynamic> j) => Metadata(
         source: MetaSource.parse(j['source']),
+        language: j['language'] ?? defaultLanguage,
         tmdbId: j['tmdbId'],
         title: j['title'] ?? '',
         overview: j['overview'] ?? '',

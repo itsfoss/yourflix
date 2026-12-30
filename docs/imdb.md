@@ -15,6 +15,7 @@ A few things to know before you switch:
 
 - IMDb data has posters, but no backdrops, cast photos or episode thumbnails. Episodes get titles only.
 - The IMDb option stays greyed out until you add a key. Without one, YourFlix always uses TMDB.
+- IMDb details are only available in English, so the [language setting](language.md) has no effect.
 - Removing your IMDb key switches YourFlix back to TMDB.
 
 ---

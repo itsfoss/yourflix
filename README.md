@@ -20,6 +20,7 @@ YourFlix is a regular desktop app. Point it at your folders and it shows your co
 - Movies and TV shows are recognised from file and folder names (`Movie Name (2010).mkv`, `Show/Season 1/Show.S01E02.mkv`, `1x02` and so on)
 - Posters, backdrops, summaries, cast, genres, ratings, trailers and episode thumbnails from [TMDB](https://www.themoviedb.org/)
 - Works out of the box with a built-in TMDB key, or use your own
+- Titles, summaries and genres in English, Chinese, French, German, Italian, Japanese or Spanish
 - Optional IMDb data (plots and IMDb ratings) with your own free key
 - Browse your movies and TV shows by genre
 - Fix Match when a title is detected wrongly

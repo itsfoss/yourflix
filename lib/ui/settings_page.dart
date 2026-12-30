@@ -65,6 +65,8 @@ class SettingsPage extends StatelessWidget {
             const SizedBox(height: 36),
             const _Section('Movie and TV details'),
             const SourcePicker(),
+            const SizedBox(height: 20),
+            const LanguagePicker(),
             const SizedBox(height: 36),
             const _Section('TMDB'),
             const TmdbStatus(),
@@ -336,6 +338,45 @@ class SourcePicker extends StatelessWidget {
       if (ok != true) return;
     }
     await lib.setPreferredSource(to);
+  }
+}
+
+/// The language of titles, summaries and other details from TMDB.
+class LanguagePicker extends StatelessWidget {
+  const LanguagePicker({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final lib = LibraryScope.of(context);
+    final c = lib.config;
+    final usingImdb = c.effectiveSource == MetaSource.imdb;
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      DropdownMenu<String>(
+        // Rebuilt when the language changes, so the field shows it.
+        key: ValueKey(c.language),
+        label: const Text('Language'),
+        width: 320,
+        enabled: !usingImdb,
+        enableSearch: false,
+        requestFocusOnTap: false,
+        initialSelection: c.language,
+        dropdownMenuEntries: [
+          for (final l in metadataLanguages.entries) DropdownMenuEntry(value: l.key, label: l.value),
+          // Set by hand in config.json.
+          if (!metadataLanguages.containsKey(c.language)) DropdownMenuEntry(value: c.language, label: c.language),
+        ],
+        onSelected: (l) {
+          if (l != null) LibraryScope.read(context).setLanguage(l);
+        },
+      ),
+      const SizedBox(height: 8),
+      Text(
+        usingImdb
+            ? 'Details from IMDb are only available in English. Switch to TMDB to pick a language.'
+            : 'For titles, summaries, genres and episodes. Anything not translated yet is shown in English.',
+        style: const TextStyle(color: YF.textDim, fontSize: 13),
+      ),
+    ]);
   }
 }
 
