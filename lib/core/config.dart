@@ -22,6 +22,10 @@ class AppConfig {
   /// Ask GitHub once a day whether a newer version is out.
   bool checkUpdates;
 
+  /// Draw videos with the graphics card. Off is slower, but gets around drivers
+  /// that show a black or garbled picture.
+  bool hardwareVideo;
+
   /// When GitHub was last asked, and the newest version it reported.
   DateTime? lastUpdateCheck;
   String latestVersion;
@@ -36,6 +40,7 @@ class AppConfig {
     List<String>? libraries,
     this.language = defaultLanguage,
     this.checkUpdates = true,
+    this.hardwareVideo = true,
     this.lastUpdateCheck,
     this.latestVersion = '',
     this.skippedVersion = '',
@@ -64,37 +69,42 @@ class AppConfig {
     final file = File(AppPaths.configFile);
     if (!await file.exists()) return AppConfig();
     try {
-      final json = jsonDecode(await file.readAsString()) as Map<String, dynamic>;
-      return AppConfig(
+      return AppConfig.fromJson(jsonDecode(await file.readAsString()) as Map<String, dynamic>);
+    } catch (_) {
+      return AppConfig();
+    }
+  }
+
+  factory AppConfig.fromJson(Map<String, dynamic> json) => AppConfig(
         tmdbKey: json['tmdbKey'] as String? ?? '',
         omdbKey: json['omdbKey'] as String? ?? '',
         preferredSource: MetaSource.parse(json['preferredSource'] as String?),
         libraries: (json['libraries'] as List?)?.cast<String>() ?? [],
         language: json['language'] as String? ?? defaultLanguage,
         checkUpdates: json['checkUpdates'] as bool? ?? true,
+        hardwareVideo: json['hardwareVideo'] as bool? ?? true,
         lastUpdateCheck: DateTime.tryParse(json['lastUpdateCheck'] as String? ?? ''),
         latestVersion: json['latestVersion'] as String? ?? '',
         skippedVersion: json['skippedVersion'] as String? ?? '',
       );
-    } catch (_) {
-      return AppConfig();
-    }
-  }
+
+  Map<String, dynamic> toJson() => {
+        'tmdbKey': tmdbKey,
+        'omdbKey': omdbKey,
+        'preferredSource': preferredSource.name,
+        'libraries': libraries,
+        'language': language,
+        'checkUpdates': checkUpdates,
+        'hardwareVideo': hardwareVideo,
+        if (lastUpdateCheck != null) 'lastUpdateCheck': lastUpdateCheck!.toIso8601String(),
+        'latestVersion': latestVersion,
+        'skippedVersion': skippedVersion,
+      };
 
   Future<void> save() async {
     final file = File(AppPaths.configFile);
     await file.parent.create(recursive: true);
-    final json = const JsonEncoder.withIndent('  ').convert({
-      'tmdbKey': tmdbKey,
-      'omdbKey': omdbKey,
-      'preferredSource': preferredSource.name,
-      'libraries': libraries,
-      'language': language,
-      'checkUpdates': checkUpdates,
-      if (lastUpdateCheck != null) 'lastUpdateCheck': lastUpdateCheck!.toIso8601String(),
-      'latestVersion': latestVersion,
-      'skippedVersion': skippedVersion,
-    });
+    final json = const JsonEncoder.withIndent('  ').convert(toJson());
     // Write to a temp file and rename, so a crash never leaves a half-written config.
     final tmp = File('${file.path}.tmp');
     await tmp.writeAsString(json, flush: true);

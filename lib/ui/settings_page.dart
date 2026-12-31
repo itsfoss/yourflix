@@ -102,6 +102,9 @@ class SettingsPage extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 36),
+            const _Section('Playback'),
+            const PlaybackSection(),
+            const SizedBox(height: 36),
             const _Section('Storage'),
             const StorageSection(),
             const SizedBox(height: 36),
@@ -482,6 +485,27 @@ class _StorageSectionState extends State<StorageSection> {
           Expanded(child: SelectableText(where, style: const TextStyle(color: YF.textDim, fontSize: 12))),
         ]),
       );
+}
+
+/// How videos are drawn.
+class PlaybackSection extends StatelessWidget {
+  const PlaybackSection({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final lib = LibraryScope.of(context);
+    return SwitchListTile(
+      contentPadding: EdgeInsets.zero,
+      value: lib.config.hardwareVideo,
+      onChanged: lib.setHardwareVideo,
+      title: const Text('Hardware video rendering'),
+      subtitle: const Text(
+        'Draws videos with your graphics card, which is smoother. Turn it off if videos look black or '
+        'glitchy. Applies to the next video you open.',
+        style: TextStyle(color: YF.textDim, fontSize: 13),
+      ),
+    );
+  }
 }
 
 /// The running version, the daily update check, and a way to check right now.

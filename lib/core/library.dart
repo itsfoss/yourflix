@@ -132,6 +132,13 @@ class Library extends ChangeNotifier {
 
   // ---------------------------------------------------------------- settings
 
+  /// Takes effect with the next video that is opened.
+  Future<void> setHardwareVideo(bool on) async {
+    config.hardwareVideo = on;
+    await config.save();
+    notifyListeners();
+  }
+
   Future<void> setTmdbKey(String key) async {
     config.tmdbKey = key.trim();
     tmdbKeyRejected = false;
