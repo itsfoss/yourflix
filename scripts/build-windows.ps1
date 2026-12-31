@@ -7,7 +7,7 @@
 $ErrorActionPreference = 'Stop'
 Set-Location (Join-Path $PSScriptRoot '..')
 
-$match = Select-String -Path pubspec.yaml -Pattern '^version:\s*([0-9.]+)'
+$match = Select-String -Path pubspec.yaml -Pattern '^version:\s*([0-9A-Za-z.-]+)'
 $version = $match.Matches[0].Groups[1].Value
 
 $key = $env:YOURFLIX_TMDB_KEY

@@ -73,7 +73,7 @@ Without a Windows machine, run the [Windows build workflow](../.github/workflows
 
 ## Making a release
 
-Pushing a version tag like `v0.1.0` runs the [release workflow](../.github/workflows/release.yml). It builds the `.deb`, tarball and AppImage on Ubuntu 24.04 and the installer and zip on Windows, then creates a draft release with all of them attached. If you add release notes as `docs/releases/X.Y.Z.md` before tagging, they go at the top of the draft. The tag must match the version in `pubspec.yaml`, and the built-in TMDB key comes from the `TMDB_KEY` repository secret.
+Pushing a version tag like `v0.1.0` runs the [release workflow](../.github/workflows/release.yml). It builds the `.deb`, tarball and AppImage on Ubuntu 24.04 and the installer and zip on Windows, then creates a draft release with all of them attached. If you add release notes as `docs/releases/X.Y.Z.md` before tagging, they go at the top of the draft. For a test version, use a tag like `v0.3.1-beta.1`. It becomes a pre-release, which the update notice and the APT repository ignore. The tag must match the version in `pubspec.yaml`, and the built-in TMDB key comes from the `TMDB_KEY` repository secret.
 
 Publishing the draft runs the [APT repository workflow](../.github/workflows/apt-repo.yml). It rebuilds the repository at `https://itsfoss.github.io/yourflix/` from the `.deb` files of the 3 latest releases, signs it and publishes it on GitHub Pages. Users get the new version with their next system update.
 

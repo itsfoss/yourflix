@@ -217,8 +217,13 @@ jobs:
           if [[ -f "docs/releases/$version.md" ]]; then
             notes=(--notes-file "docs/releases/$version.md")
           fi
+          # A test version, like v0.3.1-beta.1, never becomes the latest release.
+          kind=()
+          if [[ "$version" == *-* ]]; then
+            kind=(--prerelease)
+          fi
           gh release create "$GITHUB_REF_NAME" dist/* \
             --repo "$GITHUB_REPOSITORY" \
-            --draft \
+            --draft "${kind[@]}" \
             --title "YourFlix $version" \
             "${notes[@]}" --generate-notes

@@ -40,7 +40,9 @@ PUB_VERSION=$(sed -n 's/^version:[[:space:]]*//p' pubspec.yaml)
 APP_VERSION=${PUB_VERSION%%+*}
 BUILD_NO=1
 [[ "$PUB_VERSION" == *+* ]] && BUILD_NO=${PUB_VERSION##*+}
-DEB_VERSION="$APP_VERSION-$BUILD_NO"
+# In a Debian version, ~ sorts before everything else, so that 0.3.1~beta.1 is
+# older than 0.3.1. The file name keeps the dash: GitHub changes a ~ in it.
+DEB_VERSION="${APP_VERSION/-/\~}-$BUILD_NO"
 ARCH=$(dpkg --print-architecture)
 
 MAINT_NAME=${DEBFULLNAME:-$(git config user.name || true)}
@@ -142,7 +144,7 @@ Description: Netflix-style player for your local movie and TV library
 EOF
 
 mkdir -p dist
-OUT="dist/${PKG}_${DEB_VERSION}_${ARCH}.deb"
+OUT="dist/${PKG}_${APP_VERSION}-${BUILD_NO}_${ARCH}.deb"
 fakeroot dpkg-deb --build --root-owner-group -Zxz "$ROOT" "$OUT" >/dev/null
 
 echo "Built $OUT ($(du -h "$OUT" | cut -f1))"

@@ -84,12 +84,16 @@ class Updates {
   }
 
   /// True if [candidate] is a later version than [current]. Unparseable versions never are.
+  /// [current] can be a test version like "0.3.1-beta.1", which is older than 0.3.1.
+  /// Test versions are never offered as an update.
   static bool isNewer(String candidate, String current) {
-    final a = _parts(candidate), b = _parts(current);
+    final dash = current.indexOf('-');
+    final testVersion = dash >= 0;
+    final a = _parts(candidate), b = _parts(testVersion ? current.substring(0, dash) : current);
     if (a == null || b == null) return false;
     for (var i = 0; i < 3; i++) {
       if (a[i] != b[i]) return a[i] > b[i];
     }
-    return false;
+    return testVersion;
   }
 }

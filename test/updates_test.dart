@@ -15,6 +15,14 @@ void main() {
     expect(Updates.isNewer('0.9.9', '1.0.0'), isFalse);
   });
 
+  test('test versions hear about the final version, and are never offered', () {
+    expect(Updates.isNewer('0.3.1', '0.3.1-beta.1'), isTrue);
+    expect(Updates.isNewer('0.4.0', '0.3.1-beta.1'), isTrue);
+    expect(Updates.isNewer('0.3.0', '0.3.1-beta.1'), isFalse);
+    expect(Updates.isNewer('0.3.1-beta.2', '0.3.1-beta.1'), isFalse);
+    expect(Updates.isNewer('0.3.1-beta.1', '0.3.0'), isFalse);
+  });
+
   test('unparseable versions are never newer', () {
     expect(Updates.isNewer('latest', '0.1.2'), isFalse);
     expect(Updates.isNewer('0.1.3', ''), isFalse);
