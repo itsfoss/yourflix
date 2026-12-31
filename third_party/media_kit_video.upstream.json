@@ -1,0 +1,13 @@
+{
+  "package": "media_kit_video",
+  "version": "2.0.1",
+  "repository": "media-kit/media-kit",
+  "linux_path": "media_kit_video/linux",
+  "linux_commit": "f702a6433a4c46960aff31df3d3d64c499eb650a",
+  "pull_requests": [
+    {"number": 1464, "state": "open", "head": "6d987d371a76c38e932c5b86ab80377c435c3024", "note": "in our copy: black video on Intel Xe2"},
+    {"number": 1466, "state": "open", "head": "5c533691f0f1d75747b5cdad2456cc09de91ec9b", "note": "in our copy: GPU rendering on X11"},
+    {"number": 1497, "state": "open", "head": "5b4a708f221d23c94e52b565b472c8f0ab0f4d8d", "note": "in our copy: no waiting in software rendering"},
+    {"number": 1504, "state": "open", "head": "b581ae7b4f90dee99677938d8477085efbc86c75", "note": "not in our copy: crash when closing a video in software rendering"}
+  ]
+}

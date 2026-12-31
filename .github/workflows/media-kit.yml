@@ -1,0 +1,54 @@
+# Checks once a week whether media_kit, the video plugin we keep a patched copy
+# of, has changed: a new release, a change to its Linux code, or news on a pull
+# request we follow. If so, it opens an issue, or updates the one already open.
+#
+# See scripts/check-media-kit.sh and third_party/README.md. GitHub pauses
+# scheduled workflows after 60 days without activity in a public repository; the
+# Actions tab then has a button to enable it again.
+
+name: media_kit updates
+
+on:
+  schedule:
+    - cron: "17 6 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency: media-kit-updates
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      # A plain clone, because this is a SHA-256 repository.
+      - name: Check out
+        run: |
+          git clone --depth 1 --branch "$GITHUB_REF_NAME" \
+            "https://github.com/$GITHUB_REPOSITORY.git" .
+
+      - name: Check for changes and report them in an issue
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TITLE: "media_kit: upstream changes to review"
+        run: |
+          status=0
+          scripts/check-media-kit.sh > report.md || status=$?
+          cat report.md | tee -a "$GITHUB_STEP_SUMMARY"
+          case $status in
+            0) exit 0 ;;
+            10) ;;
+            *) exit "$status" ;;
+          esac
+
+          issue=$(gh issue list --state open --author "app/github-actions" --limit 100 \
+            --json number,title --jq 'map(select(.title == env.TITLE)) | .[0].number // empty')
+          if [[ -z "$issue" ]]; then
+            gh issue create --title "$TITLE" --body-file report.md
+          elif [[ "$(gh issue view "$issue" --json body --jq .body)" != "$(cat report.md)" ]]; then
+            gh issue edit "$issue" --body-file report.md
+            gh issue comment "$issue" --body "There is more to review. The description above is up to date."
+          fi

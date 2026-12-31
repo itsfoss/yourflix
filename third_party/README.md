@@ -34,4 +34,22 @@ To see all the changes, compare the folder with the published package:
 diff -r ~/.pub-cache/hosted/pub.dev/media_kit_video-2.0.1 third_party/media_kit_video
 ```
 
-Once a media_kit release has all the fixes above, delete the folder and put `media_kit_video: ^<version>` back in `pubspec.yaml`.
+### Keeping up with media_kit
+
+[A workflow](../.github/workflows/media-kit.yml) checks media_kit every week and opens an issue when there is a new release,
+a change to its Linux code, or news on a pull request we follow. To check by hand:
+
+```bash
+scripts/check-media-kit.sh
+```
+
+After reviewing the changes, record them as seen and commit the updated `media_kit_video.upstream.json`:
+
+```bash
+scripts/check-media-kit.sh --update
+```
+
+To follow another pull request, add it to `pull_requests` in that file.
+
+Once a media_kit release has all the fixes above, delete the folder, `media_kit_video.upstream.json`, the script and the
+workflow, and put `media_kit_video: ^<version>` back in `pubspec.yaml`.
