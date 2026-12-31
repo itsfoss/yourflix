@@ -35,7 +35,7 @@ dependencies:
   # Use with the CupertinoIcons class for iOS style icons.
   cupertino_icons: ^1.0.8
   media_kit: ^1.2.6
-  # 2.0.1 with a fix for flickering subtitles; see third_party/README.md.
+  # 2.0.1 with fixes for Linux; see third_party/README.md.
   media_kit_video:
     path: third_party/media_kit_video
   media_kit_libs_video: ^1.0.7

@@ -43,7 +43,7 @@ The AppImage ends up in `dist/`. It includes mpv and the libraries mpv needs, ta
 
 ## The patched video plugin
 
-YourFlix uses its own copy of `media_kit_video` with a fix for flickering subtitles. See [third_party](../third_party/README.md).
+YourFlix uses its own copy of `media_kit_video` with fixes for video playback on Linux. See [third_party](../third_party/README.md) for what they are.
 
 ## Install for your user only
 
