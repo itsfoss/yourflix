@@ -3,10 +3,12 @@
 | What | Where |
 |---|---|
 | Settings and your own API keys | `~/.config/yourflix/config.json` (readable only by you) |
-| Library index and watch progress | `~/.local/share/yourflix/` |
+| Library index, watch progress and personal ratings | `~/.local/share/yourflix/` |
 | Cached posters and images | `~/.cache/yourflix/images/` |
 
-On Windows, settings are in `%APPDATA%\YourFlix\config.json`, and the library index, watch progress and images are in `%LOCALAPPDATA%\YourFlix\`.
+On Windows, settings are in `%APPDATA%\YourFlix\config.json`, and the library index, watch progress, personal ratings and images are in `%LOCALAPPDATA%\YourFlix\`.
+
+Personal ratings are stored in `ratings.json` alongside watch progress. Movie ratings use the file path, so moving or renaming a movie separates it from its rating. TV shows use the series ID. Each show has one rating across all seasons, even when you add episodes or reset playback progress.
 
 Settings -> Storage shows how much space each of these takes. It's measured in the background when you open Settings, so it doesn't slow anything down. Your video files aren't counted.
 

@@ -6,6 +6,7 @@ import '../core/models.dart';
 import '../core/metadata_source.dart';
 import '../core/tmdb.dart';
 import 'home_page.dart';
+import 'personal_rating.dart';
 import 'theme.dart';
 import 'widgets.dart';
 
@@ -126,6 +127,20 @@ class _DetailsPageState extends State<DetailsPage> {
       ],
       const SizedBox(height: 14),
       MetaLine(item),
+      if (item.ratingKey case final key?) ...[
+        const SizedBox(height: 10),
+        PersonalRating(
+          value: lib.ratings[key],
+          onChanged: (rating) async {
+            try {
+              await lib.setRating(key, rating);
+            } catch (_) {
+              if (!mounted) return;
+              ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Could not save your rating.')));
+            }
+          },
+        ),
+      ],
       if (target?.progress != null && target!.isResume) ...[
         const SizedBox(height: 14),
         SizedBox(width: 320, child: ThinProgress(target.progress!.fraction)),

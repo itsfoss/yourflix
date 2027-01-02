@@ -32,5 +32,6 @@ class AppPaths {
   static String get configFile => p.join(configDir, 'config.json');
   static String get libraryFile => p.join(dataDir, 'library.json');
   static String get progressFile => p.join(dataDir, 'progress.json');
+  static String get ratingsFile => p.join(dataDir, 'ratings.json');
   static String get imageCacheDir => p.join(cacheDir, 'images');
 }

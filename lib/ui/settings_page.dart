@@ -467,7 +467,7 @@ class _StorageSectionState extends State<StorageSection> {
               style: const TextStyle(color: YF.textDim, height: 1.5)),
           const SizedBox(height: 10),
           _row('Posters and images', '${f(u.imageBytes)} · ${u.imageCount} files', AppPaths.imageCacheDir),
-          _row('Library and watch progress', f(u.libraryBytes), AppPaths.dataDir),
+          _row('Library, watch progress and ratings', f(u.libraryBytes), AppPaths.dataDir),
           _row('Settings', f(u.settingsBytes), AppPaths.configDir),
         ]);
       },
