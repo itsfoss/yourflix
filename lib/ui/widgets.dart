@@ -188,7 +188,7 @@ class PosterCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final lib = LibraryScope.of(context);
-    final target = item.isShow ? null : lib.playTarget(item);
+    final progress = lib.progress[item.moviePath];
     return SizedBox(
       width: width,
       child: HoverCard(
@@ -198,8 +198,21 @@ class PosterCard extends StatelessWidget {
           child: Stack(fit: StackFit.expand, children: [
             TmdbImage(item.meta?.posterPath,
                 placeholder: TitlePlaceholder(item.title, icon: item.isShow ? Icons.tv : Icons.movie_outlined)),
-            if (target?.progress != null && !target!.progress!.finished)
-              Positioned(left: 0, right: 0, bottom: 0, child: ThinProgress(target.progress!.fraction)),
+            if (lib.isWatched(item))
+              const Positioned(
+                left: 8,
+                top: 8,
+                child: Tooltip(
+                  message: 'Watched',
+                  child: CircleAvatar(
+                    radius: 14,
+                    backgroundColor: Color(0xCC000000),
+                    child: Icon(Icons.check_rounded, color: Colors.white, size: 20),
+                  ),
+                ),
+              )
+            else if (progress != null)
+              Positioned(left: 0, right: 0, bottom: 0, child: ThinProgress(progress.fraction)),
           ]),
         ),
       ),
