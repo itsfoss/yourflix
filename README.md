@@ -24,6 +24,7 @@ YourFlix is a regular desktop app. Point it at your folders and it shows your co
 - Optional IMDb data (plots and IMDb ratings) with your own free key
 - Browse your movies and TV shows by genre
 - Fix Match when a title is detected wrongly
+- Expand File information on a movie's details page or click the file icon beside an episode to copy the file name or folder path, or open the folder in your file manager
 - See how much disk space YourFlix's cache and data use, in Settings
 - Continue Watching, resume where you left off, and next-episode autoplay
 - Mark movies and individual episodes as watched or unwatched. A check mark appears on the poster when you've watched the movie or every episode in your library.
