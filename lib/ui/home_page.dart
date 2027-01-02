@@ -78,7 +78,10 @@ class _HomePageState extends State<HomePage> {
         SliverToBoxAdapter(child: hero != null ? _Hero(item: hero) : const SizedBox(height: 72)),
         if (cont.isNotEmpty)
           SliverToBoxAdapter(
-              child: MediaRow(title: 'Continue Watching', height: 200, children: [for (final t in cont) ContinueCard(t)])),
+            child: MediaRow(title: 'Continue Watching', height: 200, children: [
+              for (final t in cont) ContinueCard(t, key: ValueKey(t.path)),
+            ]),
+          ),
         if (recent.length > 6)
           SliverToBoxAdapter(child: MediaRow(title: 'Recently Added', children: [for (final i in recent) PosterCard(i)])),
         if (movies.isNotEmpty)
