@@ -45,6 +45,10 @@ class Library extends ChangeNotifier {
   List<LibraryItem> items = [];
   Map<String, WatchProgress> progress = {};
 
+  /// Personal ratings in half-star steps, keyed by [LibraryItem.ratingKey].
+  final Map<String, double> ratings = {};
+  Future<void> _ratingWrite = Future.value();
+
   bool scanning = false;
   String status = '';
   Timer? _saveTimer;
@@ -88,6 +92,18 @@ class Library extends ChangeNotifier {
       }
     } catch (e) {
       debugPrint('Failed to load library: $e');
+    }
+    try {
+      final file = File(AppPaths.ratingsFile);
+      if (await file.exists()) {
+        final saved = jsonDecode(await file.readAsString()) as Map<String, dynamic>;
+        for (final entry in saved.entries) {
+          final value = entry.value;
+          if (value is num && _validRating(value)) ratings[entry.key] = value.toDouble();
+        }
+      }
+    } catch (e) {
+      debugPrint('Failed to load ratings: $e');
     }
     notifyListeners();
   }
@@ -436,6 +452,24 @@ class Library extends ChangeNotifier {
     _setStatus('');
     await _saveLibrary();
     return true;
+  }
+
+  // ---------------------------------------------------------------- ratings
+
+  static bool _validRating(num value) => value >= 0.5 && value <= 5 && value % 0.5 == 0;
+
+  Future<void> setRating(String key, double? rating) {
+    if (rating == null) {
+      ratings.remove(key);
+    } else {
+      if (!_validRating(rating)) throw ArgumentError.value(rating, 'rating');
+      ratings[key] = rating;
+    }
+    notifyListeners();
+    // Rapid changes must not write to the same temporary file concurrently.
+    final save = _ratingWrite.then((_) => _writeJson(AppPaths.ratingsFile, ratings));
+    _ratingWrite = save.catchError((Object error) => debugPrint('Failed to save ratings: $error'));
+    return save;
   }
 
   // ---------------------------------------------------------------- progress

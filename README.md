@@ -22,6 +22,7 @@ YourFlix is a regular desktop app. Point it at your folders and it shows your co
 - Works out of the box with a built-in TMDB key, or use your own
 - Titles, summaries and genres in English, Chinese, French, German, Italian, Japanese or Spanish
 - Optional IMDb data (plots and IMDb ratings) with your own free key
+- Rate movies and TV shows on the details page in half-star steps from ½ to 5 stars. Your ratings appear on posters and stay on your computer.
 - Browse your movies and TV shows by genre
 - Fix Match when a title is detected wrongly
 - See how much disk space YourFlix's cache and data use, in Settings

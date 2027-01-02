@@ -7,6 +7,7 @@ import '../core/library.dart';
 import '../core/models.dart';
 import '../core/tmdb.dart';
 import 'details_page.dart';
+import 'personal_rating.dart';
 import 'player_page.dart';
 import 'theme.dart';
 
@@ -213,6 +214,19 @@ class PosterCard extends StatelessWidget {
               )
             else if (progress != null)
               Positioned(left: 0, right: 0, bottom: 0, child: ThinProgress(progress.fraction)),
+            if (lib.ratings[item.ratingKey] case final rating?)
+              Positioned(
+                left: 8,
+                bottom: 10,
+                child: Tooltip(
+                  message: 'Your rating: $rating out of 5',
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+                    decoration: BoxDecoration(color: const Color(0xCC000000), borderRadius: BorderRadius.circular(12)),
+                    child: RatingStars(rating, size: 15),
+                  ),
+                ),
+              ),
           ]),
         ),
       ),

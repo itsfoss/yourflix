@@ -190,6 +190,9 @@ class LibraryItem {
   int? get year => meta?.year ?? parsedYear;
   bool get isShow => kind == MediaKind.show;
 
+  /// A series keeps one rating even when its episode list changes.
+  String? get ratingKey => isShow ? id : moviePath;
+
   List<String> get allPaths => isShow ? episodes.map((e) => e.path).toList() : [?moviePath];
 
   List<int> get seasons => (episodes.map((e) => e.season).toSet().toList())..sort();
