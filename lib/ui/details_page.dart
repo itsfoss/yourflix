@@ -112,6 +112,7 @@ class _DetailsPageState extends State<DetailsPage> {
   Widget _header(Library lib, PlayTarget? target) {
     final meta = item.meta;
     final ep = target?.episode;
+    final watched = !item.isShow && lib.isWatched(item);
     final playLabel = target == null
         ? 'Play'
         : target.isResume
@@ -141,9 +142,9 @@ class _DetailsPageState extends State<DetailsPage> {
               () => launchUrl(Uri.parse('https://www.youtube.com/watch?v=${meta!.trailerKey}'))),
         if (!item.isShow && item.moviePath != null)
           _SecondaryButton(
-            (lib.progress[item.moviePath]?.finished ?? false) ? Icons.check_circle : Icons.check_circle_outline,
-            (lib.progress[item.moviePath]?.finished ?? false) ? 'Watched' : 'Mark Watched',
-            () => lib.setWatched(item.moviePath!, !(lib.progress[item.moviePath]?.finished ?? false)),
+            watched ? Icons.check_circle : Icons.check_circle_outline,
+            watched ? 'Watched' : 'Mark Watched',
+            () => lib.setWatched(item.moviePath!, !watched),
           ),
         if (lib.source != null) _SecondaryButton(Icons.manage_search, 'Fix Match', () => _fixMatch(lib)),
       ]),
@@ -322,6 +323,7 @@ class _EpisodeTile extends StatelessWidget {
     final lib = LibraryScope.of(context);
     final meta = item.meta?.episodes[episode.key];
     final prog = lib.progress[episode.path];
+    final watched = prog?.finished ?? false;
     return Padding(
       padding: const EdgeInsets.only(bottom: 4),
       child: Material(
@@ -361,7 +363,6 @@ class _EpisodeTile extends StatelessWidget {
                         style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
                       ),
                     ),
-                    if (prog?.finished ?? false) const Icon(Icons.check_circle, size: 18, color: YF.textDim),
                     if (meta?.runtime != null)
                       Padding(
                         padding: const EdgeInsets.only(left: 12),
@@ -376,6 +377,13 @@ class _EpisodeTile extends StatelessWidget {
                         style: const TextStyle(color: Color(0xFFC8C8D0), height: 1.4)),
                   ],
                 ]),
+              ),
+              const SizedBox(width: 8),
+              IconButton(
+                tooltip: watched ? 'Mark as unwatched' : 'Mark as watched',
+                icon: Icon(watched ? Icons.check_circle : Icons.circle_outlined),
+                color: watched ? YF.text : YF.textDim,
+                onPressed: () => lib.setWatched(episode.path, !watched),
               ),
             ]),
           ),

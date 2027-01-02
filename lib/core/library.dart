@@ -440,6 +440,12 @@ class Library extends ChangeNotifier {
 
   // ---------------------------------------------------------------- progress
 
+  /// A show is watched when every episode in the local library is finished.
+  bool isWatched(LibraryItem item) {
+    if (!item.isShow) return progress[item.moviePath]?.finished ?? false;
+    return item.episodes.isNotEmpty && item.episodes.every((e) => progress[e.path]?.finished ?? false);
+  }
+
   void updateProgress(String path, Duration position, Duration duration) {
     if (duration.inMilliseconds <= 0) return;
     progress[path] = WatchProgress(position.inMilliseconds, duration.inMilliseconds, DateTime.now());
@@ -485,13 +491,10 @@ class Library extends ChangeNotifier {
     final cutoff = DateTime.now().subtract(const Duration(days: 90));
     for (final item in items) {
       final times = item.allPaths.map((p) => progress[p]).whereType<WatchProgress>().where((w) => w.updated.isAfter(cutoff));
-      if (times.isEmpty) continue;
+      if (times.isEmpty || isWatched(item)) continue;
       final latest = times.map((w) => w.updated).reduce((a, b) => a.isAfter(b) ? a : b);
       final target = playTarget(item);
       if (target == null) continue;
-      final finishedMovie = !item.isShow && (target.progress?.finished ?? false);
-      final finishedShow = item.isShow && item.episodes.every((e) => progress[e.path]?.finished ?? false);
-      if (finishedMovie || finishedShow) continue;
       out.add((latest, target));
     }
     out.sort((a, b) => b.$1.compareTo(a.$1));
@@ -520,5 +523,7 @@ class Library extends ChangeNotifier {
   Future<void> flush() async {
     _saveTimer?.cancel();
     await _saveProgress();
+    // Refresh posters when the player closes, without rebuilding on every progress tick.
+    notifyListeners();
   }
 }
