@@ -26,6 +26,7 @@ YourFlix is a regular desktop app. Point it at your folders and it shows your co
 - Fix Match when a title is detected wrongly
 - See how much disk space YourFlix's cache and data use, in Settings
 - Continue Watching, resume where you left off, and next-episode autoplay
+- In Continue Watching, hover and click × to reset a movie or a partially watched episode. Movies stay in your library, and resetting an episode leaves other episodes untouched.
 - Mark movies and individual episodes as watched or unwatched. A check mark appears on the poster when you've watched the movie or every episode in your library.
 - Works offline once your library is loaded: details and images are cached on your computer
 - Built-in player using libmpv, with hardware decoding and support for almost any format

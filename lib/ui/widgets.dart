@@ -128,8 +128,9 @@ class ThinProgress extends StatelessWidget {
 class HoverCard extends StatefulWidget {
   final Widget child;
   final VoidCallback onTap;
+  final Widget? hoverAction;
   final double radius;
-  const HoverCard({super.key, required this.child, required this.onTap, this.radius = 6});
+  const HoverCard({super.key, required this.child, required this.onTap, this.hoverAction, this.radius = 6});
 
   @override
   State<HoverCard> createState() => _HoverCardState();
@@ -137,6 +138,7 @@ class HoverCard extends StatefulWidget {
 
 class _HoverCardState extends State<HoverCard> {
   bool _hover = false;
+  bool _actionFocused = false;
 
   @override
   Widget build(BuildContext context) {
@@ -160,7 +162,24 @@ class _HoverCardState extends State<HoverCard> {
               borderRadius: BorderRadius.circular(widget.radius),
               border: Border.all(color: _hover ? const Color(0xCCFFFFFF) : Colors.transparent, width: 2),
             ),
-            child: ClipRRect(borderRadius: BorderRadius.circular(widget.radius), child: widget.child),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(widget.radius),
+              child: widget.hoverAction == null
+                  ? widget.child
+                  : Stack(fit: StackFit.passthrough, children: [
+                      widget.child,
+                      Positioned(
+                        top: 6,
+                        right: 6,
+                        child: Focus(
+                          canRequestFocus: false,
+                          onFocusChange: (focused) => setState(() => _actionFocused = focused),
+                          // Keep the action reachable by Tab even without a mouse.
+                          child: Offstage(offstage: !_hover && !_actionFocused, child: widget.hoverAction),
+                        ),
+                      ),
+                    ]),
+            ),
           ),
         ),
       ),
@@ -225,15 +244,43 @@ class ContinueCard extends StatelessWidget {
   final PlayTarget target;
   const ContinueCard(this.target, {super.key});
 
+  Future<void> _confirmReset(BuildContext context) async {
+    final ep = target.episode;
+    final reset = await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: Text(ep == null ? 'Remove from Continue Watching?' : 'Reset episode progress?'),
+        content: Text(ep == null
+            ? 'This will reset your progress for “${target.item.title}”. The movie will stay in your library.'
+            : 'This will reset your playback progress for “${target.item.title}” ${ep.code}. '
+                'Previously watched episodes will remain unchanged.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Cancel')),
+          FilledButton(onPressed: () => Navigator.pop(c, true), child: Text(ep == null ? 'Remove' : 'Reset')),
+        ],
+      ),
+    );
+    if (reset == true && context.mounted) LibraryScope.read(context).setWatched(target.path, false);
+  }
+
   @override
   Widget build(BuildContext context) {
     final item = target.item;
     final ep = target.episode;
     final epName = ep == null ? null : item.meta?.episodes[ep.key]?.name;
+    final fraction = target.progress?.fraction ?? 0.0;
     return SizedBox(
       width: 300,
       child: HoverCard(
         onTap: () => openPlayer(context, target),
+        hoverAction: ep != null && fraction == 0
+            ? null
+            : IconButton.filled(
+                tooltip: ep == null ? 'Remove from Continue Watching' : 'Reset episode progress',
+                style: IconButton.styleFrom(backgroundColor: const Color(0xCC000000), foregroundColor: Colors.white),
+                icon: const Icon(Icons.close, size: 20),
+                onPressed: () => _confirmReset(context),
+              ),
         child: AspectRatio(
           aspectRatio: 16 / 9,
           child: Stack(fit: StackFit.expand, children: [
@@ -265,7 +312,7 @@ class ContinueCard extends StatelessWidget {
                       maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: YF.textDim, fontSize: 12)),
               ]),
             ),
-            Positioned(left: 0, right: 0, bottom: 0, child: ThinProgress(target.progress?.fraction ?? 0)),
+            Positioned(left: 0, right: 0, bottom: 0, child: ThinProgress(fraction)),
           ]),
         ),
       ),
