@@ -469,7 +469,7 @@ class Library extends ChangeNotifier {
     return (i >= 0 && i + 1 < show.episodes.length) ? show.episodes[i + 1] : null;
   }
 
-  /// What "Play" should do for an item: resume, play the next episode, or start from the top.
+  /// What "Play" should do for an item: resume, play the next unwatched episode, or start from the top.
   PlayTarget? playTarget(LibraryItem item) {
     if (!item.isShow) {
       return item.moviePath == null ? null : PlayTarget(item, item.moviePath!, progress: progress[item.moviePath]);
@@ -481,6 +481,13 @@ class Library extends ChangeNotifier {
     final last = watched.first;
     final lp = progress[last.path]!;
     if (!lp.finished) return PlayTarget(item, last.path, episode: last, progress: lp);
+    // The next unwatched episode, going back to the start for any that were skipped.
+    final i = item.episodes.indexOf(last) + 1;
+    for (final e in [...item.episodes.skip(i), ...item.episodes.take(i)]) {
+      final ep = progress[e.path];
+      if (!(ep?.finished ?? false)) return PlayTarget(item, e.path, episode: e, progress: ep);
+    }
+    // Everything is watched, so this is a rewatch.
     final next = nextEpisode(item, last.path) ?? item.episodes.first;
     return PlayTarget(item, next.path, episode: next);
   }
