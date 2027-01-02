@@ -5,6 +5,7 @@ import '../core/library.dart';
 import '../core/models.dart';
 import '../core/metadata_source.dart';
 import '../core/tmdb.dart';
+import 'file_information.dart';
 import 'home_page.dart';
 import 'theme.dart';
 import 'widgets.dart';
@@ -19,6 +20,8 @@ class DetailsPage extends StatefulWidget {
 
 class _DetailsPageState extends State<DetailsPage> {
   int? _season;
+  String? _expandedEpisode;
+  final _filePanelKey = GlobalKey();
 
   LibraryItem get item => widget.item;
 
@@ -81,6 +84,10 @@ class _DetailsPageState extends State<DetailsPage> {
               ]),
               const SizedBox(height: 36),
               _about(),
+              if (item.moviePath case final path? when path.isNotEmpty) ...[
+                const SizedBox(height: 24),
+                FileInformation(path),
+              ],
               // IMDb data has no cast photos; its names are listed under Starring instead.
               if (meta != null && meta.cast.any((c) => c.profilePath != null)) ...[
                 const SizedBox(height: 36),
@@ -254,6 +261,20 @@ class _DetailsPageState extends State<DetailsPage> {
     );
   }
 
+  void _toggleFile(EpisodeFile episode) {
+    setState(() => _expandedEpisode = _expandedEpisode == episode.key ? null : episode.key);
+    if (_expandedEpisode == null) return;
+    // The last episode's panel can open below the bottom of the window.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final panel = _filePanelKey.currentContext;
+      if (panel != null) {
+        Scrollable.ensureVisible(panel,
+            alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
+            duration: const Duration(milliseconds: 180));
+      }
+    });
+  }
+
   Widget _episodes(Library lib) {
     final seasons = item.seasons;
     final eps = item.episodes.where((e) => e.season == _season).toList();
@@ -266,13 +287,25 @@ class _DetailsPageState extends State<DetailsPage> {
             value: _season,
             underline: const SizedBox.shrink(),
             items: [for (final s in seasons) DropdownMenuItem(value: s, child: Text(s == 0 ? 'Specials' : 'Season $s'))],
-            onChanged: (s) => setState(() => _season = s),
+            onChanged: (s) => setState(() {
+              _season = s;
+              _expandedEpisode = null;
+            }),
           )
         else if (seasons.isNotEmpty)
           Text(seasons.first == 0 ? 'Specials' : 'Season ${seasons.first}', style: const TextStyle(color: YF.textDim)),
       ]),
       const SizedBox(height: 12),
-      for (final e in eps) _EpisodeTile(item: item, episode: e),
+      for (final e in eps) ...[
+        _EpisodeTile(
+          key: ValueKey(e.path),
+          item: item,
+          episode: e,
+          showingFile: _expandedEpisode == e.key,
+          onToggleFile: () => _toggleFile(e),
+        ),
+        if (_expandedEpisode == e.key) FileInformation(e.path, key: _filePanelKey, inline: true),
+      ],
     ]);
   }
 
@@ -316,7 +349,15 @@ class _SecondaryButton extends StatelessWidget {
 class _EpisodeTile extends StatelessWidget {
   final LibraryItem item;
   final EpisodeFile episode;
-  const _EpisodeTile({required this.item, required this.episode});
+  final bool showingFile;
+  final VoidCallback onToggleFile;
+  const _EpisodeTile({
+    super.key,
+    required this.item,
+    required this.episode,
+    required this.showingFile,
+    required this.onToggleFile,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -379,6 +420,15 @@ class _EpisodeTile extends StatelessWidget {
                 ]),
               ),
               const SizedBox(width: 8),
+              if (episode.path.isNotEmpty)
+                IconButton(
+                  tooltip: '${showingFile ? 'Hide' : 'Show'} file information for ${episode.code}',
+                  icon: const Icon(Icons.insert_drive_file_outlined),
+                  selectedIcon: const Icon(Icons.insert_drive_file),
+                  isSelected: showingFile,
+                  color: showingFile ? YF.accent : YF.textDim,
+                  onPressed: onToggleFile,
+                ),
               IconButton(
                 tooltip: watched ? 'Mark as unwatched' : 'Mark as watched',
                 icon: Icon(watched ? Icons.check_circle : Icons.circle_outlined),
